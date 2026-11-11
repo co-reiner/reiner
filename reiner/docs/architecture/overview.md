@@ -1,6 +1,6 @@
 # Architecture overview
 
-Status: **Proposed** (2026-11-07)
+Status: **Proposed**
 
 ## The problem
 
@@ -63,7 +63,7 @@ flowchart TB
 | UI | `cli` | Core events only. Never touches the browser. |
 | Core | `core` | The module and command contracts, the tool protocol, config, and the rules every file exchange obeys (share rules, applying changes). No harness specifics, and no way of exchanging files of its own. |
 | Exchange | `exchange-packs` | One way a harness can exchange files: packs up, a diff or patch back. Used by harnesses that take uploads ([file-exchange.md](file-exchange.md)). |
-| Modules | `harness-<vendor>`, e.g. `harness-ms` (`m365-copilot`) | One harness each: URLs, selectors, how to send and read, the harness's slash commands, and its own docs in `docs/`. |
+| Modules | `harness-<vendor>`: `harness-ms` (`m365-copilot`), `harness-gs` (`google-search`, experimental) | One harness each: URLs, selectors, how to send and read, the harness's slash commands, and its own docs in `docs/`. |
 | Browser | `browser` | Launching Chromium with a profile, shared page helpers. |
 
 The diagram is the target. Today the chat and tool loop runs in the CLI (`tui/chat-loop.ts`), the four
@@ -126,7 +126,7 @@ to close) and lost page state such as the chosen model, and users want to watch 
   next action.
 - **One-shot commands** (`reiner <command>`, e.g. `reiner models` or `reiner model …`, and `reiner -p`)
   open the window, do their job and close it.
-- **Side pages in a short-lived tab** (since 2026-11-10). A page the module needs besides the chat, such
+- **Side pages in a short-lived tab.** A page the module needs besides the chat, such
   as OneDrive, opens in a tab of its own in the same window and closes when done. The chat tab never
   navigates away, so its chat, model and scroll position stay put. Several long-lived tabs or windows
   (subagents) are a [future possibility](#future-subagents).
