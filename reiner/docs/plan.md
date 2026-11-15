@@ -1,6 +1,6 @@
 # Implementation plan
 
-Started 2026-11-07. Status as of 2026-11-11, checked against the code.
+The status here is checked against the code.
 
 This file lists only what is **not built yet**. What is built is described by the architecture docs
 ([docs/README.md](README.md)), the user guide in `packages/reiner/README.md` and the Copilot harness docs
@@ -18,7 +18,7 @@ in `packages/harness-ms/docs/`; an item is taken out of this list when it is bui
 
 - **Protocol compliance:** how reliably the model writes valid tool calls across 20 or so representative
   tasks. `share_files`, `glob` and `grep` have a live check (`live:tools`); `share_project` only unit tests.
-- **Live checks after the 2026-11-11 fixes:** the first upload of a fresh project, a chat that fails to
+- **Live checks of untested fixes:** the first upload of a fresh project, a chat that fails to
   open, a OneDrive tab that ends off the site and reply downloads by exact name were changed from
   reading the code and have not been run against the page.
 - **Limits:** longest prompt Copilot accepts, messages per chat before it degrades, upload size and type
@@ -40,11 +40,8 @@ in `packages/harness-ms/docs/`; an item is taken out of this list when it is bui
 - Permission system: `permissions` in config, approval dialogs, `/permissions`.
 - Tool results larger than the prompt limit: paging, or sending them as a file.
 - MCP tools ([tool-protocol.md](architecture/tool-protocol.md#external-tools-mcp)). Built: the config,
-  the client (`@co-reiner/mcp`) and the hooks. Next: the CLI starts the servers with the session and
-  passes their names to `extractToolCalls`; the once-per-chat prompt line; a y/N the first time each tool
-  is used in a session (each time for one not marked read-only), and `allow`; `/mcp` with the servers'
-  state and tools; a status badge; messages in parts when a harness takes fewer files than a message
-  has (Copilot: 3, [tool protocol](architecture/tool-protocol.md#messages-in-parts)). Then the Figma trial: a live check against the desktop server, and
+  the client (`@co-reiner/mcp`), the hooks, the TUI wiring (prompt line, y/N, `/mcp`, badge) and messages
+  in parts ([tool protocol](architecture/tool-protocol.md#messages-in-parts)). Next: the Figma trial: a live check against the desktop server, and
   whether Copilot's models call tools they only saw in a prompt line. Later: remote servers with OAuth,
   MCP resources and prompts, tools in `reiner -p`, servers whose tool list changes.
 
