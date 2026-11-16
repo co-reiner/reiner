@@ -1,6 +1,6 @@
 # Tech stack
 
-Status: **Proposed** (2026-11-07)
+Status: **Proposed**
 
 ## Recommendation: TypeScript on Node.js, Playwright, Ink
 
@@ -10,7 +10,7 @@ Status: **Proposed** (2026-11-07)
 | Runtime | Node.js 22 LTS+ | Playwright's first-class runtime. Cross-platform. Installed via npm, no compiler toolchain for users. |
 | Browser automation | Playwright (`playwright-core`) | `launchPersistentContext(userDataDir)` gives a per-project profile in `.reiner/`. Auto-waiting locators and accessibility snapshots, can use installed Edge or Chrome via `channel`. |
 | TUI | Ink (React for terminals) | Proven for agent CLIs (Claude Code, Gemini CLI use it). Components for the prompt, streaming output, approval dialogs. |
-| Markdown in terminal | `marked`'s lexer + our own renderer (`cli/src/tui/markdown.ts`), colours from `node:util` `styleText` | Model replies are markdown. `marked-terminal` was dropped on 2026-11-11: its image support pulled in `jimp` and an unpatched zod 3 advisory, and we never load images anyway. |
+| Markdown in terminal | `marked`'s lexer + our own renderer (`cli/src/tui/markdown.ts`), colours from `node:util` `styleText` | Model replies are markdown. `marked-terminal` was dropped: its image support pulled in `jimp` and an unpatched zod 3 advisory, and we never load images anyway. |
 | Schemas | zod | Validates tool-call arguments and config files; generates the tool docs injected into the harness. |
 | Argv parsing | commander | For non-interactive use: `reiner -p "..."`, `reiner <command>` (a harness command once), `reiner status`. |
 | Config format | JSONC (`jsonc-parser`) | Comments allowed, simple to edit by hand. |
@@ -61,22 +61,24 @@ Status: **Proposed** (2026-11-07)
 
 - Primary: npm package `@co-reiner/reiner`, command `reiner`. `npm i -g @co-reiner/reiner`. It bundles
   `@co-reiner/cli` (the CLI without harnesses, command `reiner-cli`) with the harness packages it
-  lists in `packages/reiner/bin/reiner.js`, passed to the CLI's `run()` (since 2026-11-11). The CLI's
-  runtime dependencies hold only what an empty CLI needs, so it can be reused with any set of harnesses,
-  including by Reiner Agent; harness packages are only its dev dependencies, for tests and live checks.
+  lists in `packages/reiner/bin/reiner.js`, passed to the CLI's `run()`, and with the
+  plugins it lists there (`@co-reiner/mcp`, [plugins.md](plugins.md)), passed the same way. The CLI's
+  runtime dependencies hold only what an empty CLI needs, so it can be reused with any set of harnesses and
+  plugins, including by Reiner Agent; harness packages are only its dev dependencies, for tests and live
+  checks, and it does not depend on any plugin.
   A harness brings what it needs with it: `@co-reiner/harness-ms` depends on `@co-reiner/exchange-packs`
   (file exchange by packs), which neither the CLI nor core depends on.
   Both packages can be installed together: their commands are `reiner` and `reiner-cli`.
 - Until there is a build step, the packages ship their TypeScript source and the CLI's `bin/run.js` runs it
   through tsx with the CLI package's own `tsconfig.runtime.json` (JSX and module settings; at the package
   root, because tsx applies a tsconfig only to files under its folder), so an
-  installed copy never reaches for the workspace `tsconfig.json`. Checked on 2026-11-10 by installing the
+  installed copy never reaches for the workspace `tsconfig.json`. Checked by installing the
   packed tarballs in a folder outside the repository.
 - Proxy: unscoped `co-reiner` depends on the main package and exposes the same command, so
   `npx co-reiner` works. Released in lockstep: same version number, published in the same release. Its
   dependency is `workspace:*`, which pnpm rewrites to the exact version on publish. It never gets code of
   its own.
-- Reserving `co-reiner`: the name was free on npm when checked on 2026-11-07. To hold it before the main
+- Reserving `co-reiner`: the name was free on npm when checked. To hold it before the main
   package exists, publish a placeholder `0.0.0` by hand (with the dependency removed) from an account in
   the `co-reiner` npm organisation. npm blocks names that differ only by punctuation, so it should also stop
   anyone publishing `coreiner`; likely, not confirmed.
