@@ -4,8 +4,9 @@
  * @see {@link ../../../docs/architecture/tool-protocol.md#external-tools-mcp | Tool protocol: external tools (MCP)}
  * @see {@link ../../../docs/architecture/project-config.md#mcp-servers | Project configuration: MCP servers}
  */
-import type { McpServerConfig, ToolAnswer } from '@co-reiner/core';
+import type { ToolAnswer } from '@co-reiner/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import type { McpServerConfig } from './config.ts';
 import { type Connector, defaultConnector, stderrTail } from './connect.ts';
 import { type RawResult, toAnswer } from './result.ts';
 
@@ -20,6 +21,8 @@ export interface McpTool {
   /** Its argument names, and which of them are required. */
   args: string[];
   required: string[];
+  /** Each argument's schema as the server gives it (type, description, allowed values), for describing. */
+  properties: Record<string, unknown>;
   /** The server marks it as only reading (`readOnlyHint`). */
   readOnly: boolean;
   /** The config's `allow` list names it: it runs without a y/N. */
@@ -31,6 +34,8 @@ export interface McpServerStatus {
   state: 'connected' | 'failed' | 'disabled';
   tools: number;
   error?: string;
+  /** What was left out of a connected server's tools, and why (names Reiner does not accept, a list cut short). */
+  notes?: string[];
 }
 
 export interface McpHubOptions {
@@ -60,41 +65,91 @@ interface Live {
   client: Client;
   config: McpServerConfig;
   tools: McpTool[];
+  notes: string[];
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** A tool as the server lists it, under Reiner's name. */
-function asTool(server: string, config: McpServerConfig, t: Record<string, unknown>): McpTool {
+/**
+ * A tool's or an argument's name that Reiner passes on. The server chooses these names and they go into the
+ * prompt line as they are, so only plain ones are taken: a name with spaces or sentences could instruct the
+ * model.
+ */
+export const MCP_TOOL_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+
+/** The most pages of a server's tool list that are read; a server that never ends its list is cut there. */
+export const MAX_TOOL_PAGES = 50;
+
+const plainName = (name: unknown): name is string => typeof name === 'string' && MCP_TOOL_NAME.test(name);
+
+/**
+ * A tool as the server lists it, under Reiner's name; undefined when its name is not a plain one. Arguments
+ * whose names are not plain are left out of what the model is shown.
+ */
+function asTool(server: string, config: McpServerConfig, t: Record<string, unknown>): McpTool | undefined {
+  if (!plainName(t.name)) return undefined;
   const schema = (t.inputSchema ?? {}) as { properties?: Record<string, unknown>; required?: unknown };
   const annotations = (t.annotations ?? {}) as { readOnlyHint?: unknown };
-  const tool = String(t.name);
+  const tool = t.name;
+  const properties = Object.fromEntries(
+    Object.entries(schema.properties ?? {}).filter(([a]) => plainName(a)),
+  );
   return {
     name: `${server}__${tool}`,
     server,
     tool,
     description: typeof t.description === 'string' ? t.description : '',
-    args: Object.keys(schema.properties ?? {}),
-    required: Array.isArray(schema.required) ? schema.required.map(String) : [],
+    args: Object.keys(properties),
+    required: Array.isArray(schema.required) ? schema.required.filter(plainName) : [],
+    properties,
     readOnly: annotations.readOnlyHint === true,
     allowed: config.allow.includes(tool),
   };
 }
 
-/** Connect one server and list its tools, page by page. */
+/** A server's whole tool list, page by page, up to `MAX_TOOL_PAGES`; `cut` when the server had more. */
+async function listAll(
+  client: Client,
+  timeout: number,
+): Promise<{ listed: Record<string, unknown>[]; cut: boolean }> {
+  const listed: Record<string, unknown>[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_TOOL_PAGES; page++) {
+    const got = await client.listTools(cursor ? { cursor } : {}, { timeout });
+    listed.push(...(got.tools as Record<string, unknown>[]));
+    cursor = got.nextCursor;
+    if (!cursor) return { listed, cut: false };
+  }
+  return { listed, cut: true };
+}
+
+/** What a connected server's status says was left out of its tools. */
+function leftOut(skipped: number, cut: boolean): string[] {
+  const names = `${skipped} ${skipped === 1 ? 'tool' : 'tools'} left out: a tool name is letters, digits, "_", "-" and ".", at most 64`;
+  return [
+    ...(skipped ? [names] : []),
+    ...(cut ? [`the tool list was cut after ${MAX_TOOL_PAGES} pages`] : []),
+  ];
+}
+
+/**
+ * Connect one server and list its tools. On any failure the client and its transport (a child process, for
+ * a stdio server) are closed, so a server that connects and then fails leaves nothing running.
+ */
 async function startOne(name: string, config: McpServerConfig, opts: McpHubOptions): Promise<Live> {
   const transport = await (opts.connect ?? defaultConnector)(name, config, opts.root);
   const client = new Client({ name: 'reiner', version: opts.version });
   const timeout = config.timeoutSeconds * 1000;
-  await client.connect(transport, { timeout });
-  const listed: Record<string, unknown>[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await client.listTools(cursor ? { cursor } : {}, { timeout });
-    listed.push(...(page.tools as Record<string, unknown>[]));
-    cursor = page.nextCursor;
-  } while (cursor);
-  return { client, config, tools: listed.map((t) => asTool(name, config, t)) };
+  try {
+    await client.connect(transport, { timeout });
+    const { listed, cut } = await listAll(client, timeout);
+    const tools = listed.flatMap((t) => asTool(name, config, t) ?? []);
+    return { client, config, tools, notes: leftOut(listed.length - tools.length, cut) };
+  } catch (e) {
+    await client.close().catch(() => {});
+    await transport.close().catch(() => {});
+    throw e;
+  }
 }
 
 export function createMcpHub(servers: Record<string, McpServerConfig>, opts: McpHubOptions): McpHub {
@@ -109,7 +164,12 @@ export function createMcpHub(servers: Record<string, McpServerConfig>, opts: Mcp
           try {
             const started = await startOne(server, config, opts);
             live.set(server, started);
-            return { server, state: 'connected', tools: started.tools.length };
+            return {
+              server,
+              state: 'connected',
+              tools: started.tools.length,
+              ...(started.notes.length ? { notes: started.notes } : {}),
+            };
           } catch (e) {
             const tail = stderrTail(server);
             return { server, state: 'failed', tools: 0, error: tail ? `${message(e)}: ${tail}` : message(e) };
