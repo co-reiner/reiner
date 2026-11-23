@@ -2,7 +2,7 @@
 
 How Reiner sends a project to a harness and brings the model's changes back.
 
-**Who owns what (2026-11-11).** How files travel is the harness's business, not core's and not the CLI's:
+**Who owns what.** How files travel is the harness's business, not core's and not the CLI's:
 one harness takes uploads, another may only be able to quote files into the prompt, a third has no way at
 all. So the host (the CLI) knows only a small hook, `HarnessModule.exchange`
 ([modules.md](modules.md#file-exchange)), and calls it at fixed points of a chat turn. Three layers:
@@ -54,7 +54,7 @@ no linked folder on the way (the real path of the deepest existing folder must m
 between the check and the write is not covered.
 
 A diff is also checked against the way `git apply` reads names (`checkDiff` in
-`core/src/transfer/diff.ts`, 2026-11-11), because git takes a file's name from several places and the
+`core/src/transfer/diff.ts`), because git takes a file's name from several places and the
 paths shown to the user must be the paths that change. Every name in a section (`diff --git`, `---`,
 `+++`) must agree; `rename` and `copy` headers are refused, since their source file would never be
 checked (a copy from an ignored file would leak it into a shareable one); quoted names are refused; and a
@@ -62,12 +62,25 @@ plain header must start with `a/` and `b/`, because git drops the first folder o
 plain deletion needs no prefix: Reiner does it itself. A refused diff says why, so the model can send the
 file in full instead.
 
+### Telling the model what was applied
+
+Built. After the y/N, Reiner tells the model what became of its changes, as the next message of the turn
+(`outcome.ts` in `cli/src/tui/commands/`): which files it applied, which it did not, and which failed with
+the error. After a "no" it asks the user why, as a line of text under the prompt; Enter on an empty line
+or Esc sends the "no" with no reason, and what is typed goes as "My reason: …". The message ends by asking
+for any remaining changes, or for the model to say it is done. A failing check the user wants fixed
+follows in the same message. The one-shot runner asks no reason.
+
+**Why:** Copilot often sends one file's diff and waits. With nothing said after the apply, the turn ended
+there and the user had to prompt again by hand for every file. A reply with no more changes ends the turn,
+so the loop stops on its own.
+
 `/apply`
 offers the last reply's changes again, for example after a "no" or when a file arrives late. After a
 restart, before any reply has arrived in this run, it reads the open chat's newest reply from the page (as
 `/history` does). After an apply, the patch number goes up by one.
 
-**Reading received files** (`core/src/transfer/read-change.ts`, since 2026-11-11). A file is a ZIP when it
+**Reading received files** (`core/src/transfer/read-change.ts`). A file is a ZIP when it
 starts with `PK`, whatever its name; otherwise it must be a unified diff.
 
 - A ZIP named `*.zip.docx` (also a renamed duplicate such as `x.zip 2.docx`) is a patch the harness saved
@@ -87,7 +100,8 @@ starts with `PK`, whatever its name; otherwise it must be a unified diff.
 with `#To delete (only to a bin):`, one relative path per line (`extractDeletions`; this is what the
 pack exchange asks for, see [packs.md](../../packages/exchange-packs/docs/packs.md#instructions-and-sections)).
 A patch may also list deletions in `.reiner/deleted.txt` (one path per line, the same format Reiner sends; `DELETED.txt` and `Remove-Item` paths in a
-`*delete*.ps1` script, older conventions, are read too), and a diff deletes with `deleted file mode` or
+`*delete*.ps1` or `*remove*.ps1` script, older conventions, are read too, but only at the root of the ZIP
+and never in place of a file the project has), and a diff deletes with `deleted file mode` or
 `+++ /dev/null`, in a `git diff` or a plain unified diff.
 Deleted files show as `−` in the y/N list, and the question says they go to the recycle bin. Reiner then
 moves them to the system's recycle bin (`core/src/transfer/trash.ts`: the Windows Recycle Bin through the
@@ -98,7 +112,7 @@ its name comes from the `diff --git` line), and recycled only after the rest has
 `git apply --check`, so a diff that does not apply changes nothing. If no recycle bin is available, the
 deletion fails and says so. Files a change overwrites are not backed up.
 
-On Windows the same holds where there is no Recycle Bin to go to (2026-11-11). Every path is checked
+On Windows the same holds where there is no Recycle Bin to go to. Every path is checked
 before any is touched: a network share has none and a removable drive may have none, so those are
 refused and nothing is deleted. The shell is called so that Windows itself asks before it would delete
 for good (a file too big for the Recycle Bin), and a no is an error. A deleted folder goes to the
@@ -137,7 +151,7 @@ inline in the `output` of the tool-result message, no pack: `glob` lists paths, 
 - Globs: `**` spans folders, `*` and `?` stay in one name, `{a,b}` and `[abc]` work; a pattern without
   `/` matches the file name in any folder (`*.ts`), as in `.gitignore`. Matching ignores case. A run of
   `**/` counts as one, and a tool call with more than three `**`, or more than four `*` in one name, is
-  refused (2026-11-11): each wildcard multiplies the work of testing a path, and a model's pattern must
+  refused: each wildcard multiplies the work of testing a path, and a model's pattern must
   not stall the TUI.
 - Limits: `glob` lists 200 paths, `grep` 100 lines (each cut at 200 characters), and says how many there
   were in all. `grep` skips files over 1 MB, binary files and lines over 2,000 characters, and stops after

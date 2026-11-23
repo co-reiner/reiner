@@ -3,15 +3,17 @@
  * @see {@link ../../../docs/architecture/modules.md#file-exchange | Harness modules: file exchange}
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { ensureReinerDir } from '@co-reiner/core';
+import { onTestFinished } from 'vitest';
 import {
   createPackExchange,
   DIFF_MODE,
   type DownloadLinks,
   downloadMode,
+  MESSAGES_MODE,
   type PackExchange,
 } from '../src/index.ts';
 
@@ -32,8 +34,11 @@ export interface TestSession {
 export async function setup(
   _harnesses = 1,
   download: DownloadLinks = async () => [],
+  /** Start in the `messages` mode, with this limit for quoted files in one message. */
+  messages?: { textLimit: number },
 ): Promise<{ root: string; session: TestSession }> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'reiner-packs-'));
+  onTestFinished(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   execFileSync('git', ['init', '-q'], { cwd: root, windowsHide: true });
   const { paths } = await ensureReinerDir(root);
   const settings = async (): Promise<Record<string, unknown>> => {
@@ -47,7 +52,12 @@ export async function setup(
     stateDir: path.join(paths.modulesDir, 'alpha'),
     displayName: 'Alpha Harness',
     settings,
-    support: { modes: [DIFF_MODE, downloadMode(download)], defaultMode: 'diff', index: true },
+    support: {
+      modes: [DIFF_MODE, MESSAGES_MODE, downloadMode(download)],
+      defaultMode: messages ? 'messages' : 'diff',
+      index: true,
+      ...(messages ? { textLimit: messages.textLimit } : {}),
+    },
   });
   return {
     root,
