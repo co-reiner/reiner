@@ -4,7 +4,7 @@
  * @see {@link ../../../../docs/architecture/modules.md#harness-commands | Harness modules: harness commands}
  */
 import { createElement } from 'react';
-import { oneShot, openSessionWithFlags, program, status, stopWithin } from './context.ts';
+import { closePlugins, oneShot, openSessionWithFlags, program, status, stopWithin } from './context.ts';
 import { runHarnessCommand } from './run.ts';
 
 /**
@@ -65,7 +65,7 @@ export function registerMain(): void {
     const { App } = await import('../tui/App.tsx');
     const app = render(createElement(App, { session }), { exitOnCtrlC: true });
     await app.waitUntilExit();
-    await Promise.all(session.plugins.map((p) => p.session.close().catch(() => {})));
+    await closePlugins(session, 5_000);
     if (session.module?.isOpen()) {
       process.stdout.write('Closing the browser…\n');
       await stopWithin(session.module, 10_000);

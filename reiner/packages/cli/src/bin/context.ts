@@ -50,7 +50,16 @@ export async function stopWithin(module: HarnessModule, ms: number): Promise<voi
   await Promise.race([module.stop({ wait: true }), new Promise((r) => setTimeout(r, ms))]);
 }
 
-/** Run a one-shot command against the active harness, then close (or keep) its browser. */
+/**
+ * Close every plugin's session (an MCP plugin stops the servers it started), but never wait longer than
+ * `ms`: the process exits right after, and a server left to notice that by itself may keep running.
+ */
+export async function closePlugins(session: Pick<Session, 'plugins'>, ms: number): Promise<void> {
+  const closing = Promise.all(session.plugins.map((p) => p.session.close().catch(() => {})));
+  await Promise.race([closing, new Promise((r) => setTimeout(r, ms))]);
+}
+
+/** Run a one-shot command against the active harness, then close its plugins and close (or keep) its browser. */
 export async function oneShot(
   run: (module: HarnessModule, session: Session) => Promise<void>,
 ): Promise<void> {
@@ -72,6 +81,8 @@ export async function oneShot(
       await module.waitUntilClosed();
     }
   } finally {
+    // A plugin's command (`reiner mcp`) may have started servers: stop them before the process exits.
+    await closePlugins(session, 5_000);
     // Let the browser write cookies to disk, but do not hang: Edge can take a minute to shut down.
     await stopWithin(module, 10_000);
   }
