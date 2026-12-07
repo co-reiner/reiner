@@ -7,7 +7,7 @@
 import path from 'node:path';
 import type { Page } from '@co-reiner/browser';
 import type { SendOptions } from '@co-reiner/core';
-import { attach, removeDraftAttachments } from './page-files.ts';
+import { attach, removeDraftAttachments } from './page-upload.ts';
 import * as S from './selectors.ts';
 import type { CopilotState, Locator } from './state.ts';
 
@@ -46,7 +46,11 @@ export async function submitPrompt(
   const box = page.locator(S.CHAT_INPUT.join(', ')).first();
   const files = opts.attachments ?? [];
   if (files.length) {
-    await attach(page, files, opts.onStatus);
+    // Esc ends the wait for the upload at once; the chip is then cleared below, with nothing sent.
+    await attach(page, files, {
+      ...(opts.onStatus ? { onStatus: opts.onStatus } : {}),
+      stopped: () => st.stopRequested,
+    });
     if (st.stopRequested) {
       await clearDraft(page, box);
       const names = files.map((f) => path.basename(f)).join(', ');

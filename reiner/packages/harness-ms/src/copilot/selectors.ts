@@ -154,15 +154,32 @@ export const SUBMENU_TRIGGER = '[aria-haspopup="menu"], [aria-haspopup="true"]';
 /** Nested menus opened from a submenu trigger. */
 export const SUBMENU = '[role="menu"]';
 
-/** The "+" button by the prompt box; its menu has "Upload images and files". */
-export const PLUS_MENU = '[data-testid="PlusMenuButton"]';
-export const UPLOAD_MENU_ITEM = 'Upload images and files';
-/** An attachment chip in the prompt box. Its aria-label is the file name; an `SPO_…` id means stored. */
+/**
+ * The "+" button by the prompt box ("Add attachments"), which opens a menu with an upload item. Copilot
+ * dropped its `data-testid="PlusMenuButton"`; the old test id is kept in case a tenant still has it. Its `id`
+ * (`menu_r_g_`) is generated per page load, so it is never used.
+ */
+export const PLUS_MENU =
+  'button[aria-label="Add attachments"][aria-haspopup="menu"], [data-testid="PlusMenuButton"]';
+/** The menu item that opens the file chooser ("Upload images and files"), matched loosely in case it is reworded. */
+export const UPLOAD_MENU_ITEM = /upload/i;
+/**
+ * An attachment chip in the prompt box. The earlier chip had the file name as its aria-label and an `SPO_…`
+ * id once stored; the current one has an id `composer-attachment-<uuid>` from the start, and shows the
+ * file's type ("Text file") under its name.
+ */
 export const ATTACHMENT = '.fx-Attachment';
+/** The line under a chip's name: the file's type once it is uploaded ("Text file"). */
+export const ATTACHMENT_TYPE = '.fx-Attachment__secondaryContent';
+/** Something on a chip that says it is still uploading. */
+export const ATTACHMENT_BUSY = '[role="progressbar"], [aria-busy="true"]';
 export const SEND_BUTTON = 'button[aria-label="Send"]';
 
-/** The button on an attachment chip in the prompt box's draft that takes the attachment out again. */
-export const REMOVE_ATTACHMENT = 'button[aria-label^="Remove attachment"]';
+/**
+ * The button on an attachment chip in the prompt box's draft that takes the attachment out again: now
+ * labelled "Remove <file name>", earlier "Remove attachment …".
+ */
+export const REMOVE_ATTACHMENT = '.fx-Attachment__dismissButton, button[aria-label^="Remove attachment"]';
 
 /** A download link in a reply, for a file the model created (`<a download="name" href="blob:…">`). */
 export const DOWNLOAD_LINK = 'a[download]';
