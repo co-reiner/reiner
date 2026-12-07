@@ -46,7 +46,16 @@ characters of files per message, which leaves room for the rest.
 
 - **Why `.zip.docx`:** Copilot's upload control does not accept `.zip`. A ZIP named `.docx` is accepted,
   and the model opens it as a ZIP when told to. The `files` instruction section says so.
-- **Uploading:** through the "+" menu's "Upload images and files" item, the same file chooser a user gets.
+- **Uploading:** through the "+" button by the prompt box ("Add attachments") and its menu's upload item
+  ("Upload images and files"), the same file chooser a user gets. The button is found by its label, since
+  Copilot dropped the `data-testid="PlusMenuButton"` it had, and the menu item by the word "upload". An
+  upload is done when the chip with the file's name (its name without the extension, as the chip shows it)
+  names the file's type ("Text file") with no progress showing; the earlier chip got an `SPO_` id instead,
+  which still counts. Chips are matched by name, not counted: a chip an earlier attempt left in the draft is
+  removed first, and one that lingers could otherwise stand in for the new upload. Esc ends the wait at
+  once, and the chip is cleared with nothing sent (`copilot/page-upload.ts`). **Why:** the current chip has
+  an id from the start, so waiting for `SPO_` never ended, the message was never sent, and Esc could not
+  stop the wait.
   Copilot keeps every upload in OneDrive under `Microsoft Copilot Chat Files` (setting `uploadsFolder`).
   The upload counts as done when the attachment chip gets an `SPO_…` id. An image (`.png`, `.jpg`,
   `.gif`, `.webp`, `.bmp`, such as an MCP tool's screenshot) is not stored in OneDrive: Copilot keeps it in

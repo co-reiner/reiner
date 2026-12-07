@@ -1,6 +1,6 @@
 /**
- * @file Files in the Copilot page: uploads through the "+" menu, the files a reply offers (download links and
- * file cards: listing and saving them), and closing co-edited documents.
+ * @file Files in the Copilot page: the files a reply offers (download links and file cards: listing and saving
+ * them), and closing co-edited documents. Uploads are in `page-upload.ts`.
  * @see {@link ../../docs/file-exchange.md#packs-zipdocx | Copilot file exchange: packs}
  * @see {@link ../../docs/file-exchange.md#reply-modes | Copilot file exchange: reply modes}
  * @see {@link ../../docs/file-exchange.md#co-editing-documents | Copilot file exchange: co-editing documents}
@@ -8,72 +8,10 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@co-reiner/browser';
-import type { ChatActionOptions, StatusListener } from '@co-reiner/core';
+import type { ChatActionOptions } from '@co-reiner/core';
 import { tab } from './browser.ts';
 import * as S from './selectors.ts';
 import type { CopilotState, Locator } from './state.ts';
-
-/** Image files, which Copilot keeps in the page instead of storing them in OneDrive. */
-export const IMAGE_FILE = /\.(png|jpe?g|gif|webp|bmp)$/i;
-
-/** Take every attachment chip out of the prompt box's draft (the uploaded files stay in the uploads). */
-export async function removeDraftAttachments(page: Page): Promise<void> {
-  const chips = page.locator(S.REMOVE_ATTACHMENT);
-  // Bounded: a chip that will not go must not hold the turn forever.
-  for (let i = 0; i < 20 && (await chips.count()) > 0; i++) {
-    await chips.first().click();
-    await page.waitForTimeout(300);
-  }
-}
-
-/**
- * Upload files into the prompt box through the "+" menu's "Upload images and files" item, the same file
- * chooser a user gets, then wait until Copilot has stored each one (its chip gets an `SPO_` id).
- */
-export async function attach(page: Page, files: string[], onStatus?: StatusListener): Promise<void> {
-  const names = files.map((f) => path.basename(f));
-  // An image stays in the page (an inline thumbnail, never in OneDrive): its chip, labelled with its name, is
-  // ready as soon as it shows, and never gets an `SPO_` id.
-  const images = names.filter((n) => IMAGE_FILE.test(n));
-  // OneDrive renames a duplicate upload ("<name>.zip.docx" becomes "<name>.zip <number>.docx"), so document
-  // chips are counted, not matched by name. Callers should use unique file names to keep the names the model
-  // sees intact.
-  const stored = () =>
-    page.evaluate(
-      ({ chip, images }) =>
-        [...document.querySelectorAll(chip)].filter(
-          (c) => c.id.startsWith('SPO_') || images.includes(c.getAttribute('aria-label') ?? ''),
-        ).length,
-      { chip: S.ATTACHMENT, images },
-    );
-  // Chips left in the draft by an earlier, unsent attempt would go out with this prompt; remove them.
-  await removeDraftAttachments(page);
-  const before = await stored();
-  onStatus?.(`Uploading ${names.join(', ')}…`);
-  const chooser = page.waitForEvent('filechooser', { timeout: 15_000 });
-  // Handled here, so a failed click cannot leave the wait rejecting unhandled; the await below rethrows.
-  chooser.catch(() => {});
-  await page.locator(S.PLUS_MENU).first().click();
-  await page.getByRole('menuitem', { name: S.UPLOAD_MENU_ITEM }).click();
-  await (await chooser).setFiles(files);
-  const deadline = Date.now() + 5 * 60_000;
-  while (Date.now() < deadline) {
-    const done = (await stored()) - before;
-    if (done >= names.length) return;
-    const alert = await page
-      .locator('[role="alert"]')
-      .allInnerTexts()
-      .then((t) => t.join(' ').trim())
-      .catch(() => '');
-    // Copilot also shows an informational alert ("Uploading from device will send a copy to OneDrive"),
-    // so only failure wording counts.
-    if (/can['’]?t|couldn['’]?t|cannot|unable|failed|not supported|too large|exceeds|blocked/i.test(alert))
-      throw new Error(`Copilot refused the upload: ${alert}`);
-    onStatus?.(`Uploading ${names.join(', ')}… (${Math.max(0, done)}/${names.length})`);
-    await page.waitForTimeout(500);
-  }
-  throw new Error(`Uploading ${names.join(', ')} did not finish in 5 minutes.`);
-}
 
 /**
  * Names of the files a reply offers, after a prompt element (not inside it: the prompt's own attachments do
