@@ -5,7 +5,7 @@
  * @see {@link ../../../../docs/architecture/file-exchange.md#tools | File exchange: tools}
  */
 import { projectList, quotedLines, quoteFiles } from '../text.ts';
-import { textLimit } from './store.ts';
+import { textLimit, toolsOff } from './store.ts';
 import { answer, type Call, type ToolRun } from './tool-run.ts';
 
 /** What is left of this answer's limit for quoted files. */
@@ -19,14 +19,15 @@ function carry(run: ToolRun, text: string, sent: string[]): void {
 
 /**
  * Quote the files asked for. Any file the share rules allow may be asked for: in this mode the model may only
- * have seen the file list. What does not fit this message is named, for a later call.
+ * have seen the file list. What does not fit this message is named, for a later call; a file too large for
+ * any message is refused.
  */
 export async function shareFilesText(run: ToolRun, call: Call<'share_files'>): Promise<void> {
   const wanted = call.all
     ? [...run.ledger]
     : (call.paths ?? []).map((p) => p.replace(/\\/g, '/').replace(/^\.\//, ''));
   run.opts.onStatus?.('Reading the files…');
-  const q = await quoteFiles(run.ctx.host.root, wanted, budget(run));
+  const q = await quoteFiles(run.ctx.host.root, wanted, budget(run), textLimit(run.ctx));
   carry(run, q.text, q.sent);
   answer(run, quotedLines(q));
   const why = call.reason ? ` (${call.reason})` : '';
@@ -47,7 +48,7 @@ export async function shareProjectText(run: ToolRun, call: Call<'share_project'>
     return;
   }
   run.opts.onStatus?.('Reading the project…');
-  const project = await projectList(run.ctx.host.root);
+  const project = await projectList(run.ctx.host.root, await toolsOff(run.ctx));
   answer(run, [project.intro]);
   run.summary.push(`${run.who} asked for the whole project${why}. Sending its file list (${project.count}).`);
 }

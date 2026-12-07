@@ -57,9 +57,9 @@ describe('the messages mode', () => {
   });
 
   it('share_files quotes any shareable file, and names what is left for a later call', async () => {
-    const { session, root } = await setup(1, undefined, { textLimit: 120 });
+    const { session, root } = await setup(1, undefined, { textLimit: 200 });
     await writeFile(path.join(root, 'a.txt'), 'short\n');
-    await writeFile(path.join(root, 'b.txt'), 'y'.repeat(150));
+    await writeFile(path.join(root, 'b.txt'), 'y'.repeat(170));
     const result = await exchangeOf(session).runTools(
       call('share_files', { paths: ['a.txt', 'b.txt'] }),
       'c',
@@ -70,8 +70,36 @@ describe('the messages mode', () => {
     expect(result.prepared.prompt).toContain('Not sent, too long for this message: b.txt');
     expect(result.prepared.prompt.endsWith('Continue the task.')).toBe(true);
   });
+});
 
-  it('share_project sends the file list only after a yes, and nothing without one', async () => {
+describe('files the messages mode cannot quote', () => {
+  it('refuses a file no message could hold, instead of naming it for a later call', async () => {
+    const { session, root } = await setup(1, undefined, { textLimit: 200 });
+    await writeFile(path.join(root, 'big.txt'), 'y'.repeat(300));
+    const result = await exchangeOf(session).runTools(call('share_files', { paths: ['big.txt'] }), 'c');
+    expect(result.prepared.quoted).toBeUndefined();
+    expect(result.prepared.prompt).toContain('big.txt (too large to quote in one message');
+    expect(result.prepared.prompt).not.toContain('Ask for them with share_files again');
+  });
+
+  it('quotes a UTF-16 file as its text, and refuses a binary one', async () => {
+    const { session, root } = await setup(1, undefined, { textLimit: 10_000 });
+    await writeFile(
+      path.join(root, 'wide.txt'),
+      Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('wide text\n', 'utf16le')]),
+    );
+    await writeFile(path.join(root, 'blob.bin'), new Uint8Array([1, 0, 2, 0, 3]));
+    const result = await exchangeOf(session).runTools(
+      call('share_files', { paths: ['wide.txt', 'blob.bin'] }),
+      'c',
+    );
+    expect(result.prepared.prompt).toContain(`File wide.txt:${nl}\`\`\`${nl}wide text${nl}`);
+    expect(result.prepared.prompt).toContain('blob.bin (not a text file)');
+  });
+});
+
+describe('share_project in the messages mode', () => {
+  it('sends the file list only after a yes, and nothing without one', async () => {
     const { session, root } = await setup(1, undefined, { textLimit: 10_000 });
     await writeFile(path.join(root, 'a.txt'), 'alpha\n');
     const transfer = exchangeOf(session);

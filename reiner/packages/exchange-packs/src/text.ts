@@ -1,20 +1,18 @@
 /**
  * @file Project files as text in a message, for the `messages` mode: no upload at all. The project goes as its
  * file list; the files the model asks for go quoted under their paths, up to a limit per message, and the
- * rest is named so the model asks for it again.
+ * rest is named so the model asks for it again. A file no message could hold is refused instead.
  * @see {@link ../docs/packs.md#the-messages-mode | File exchange: the messages mode}
  * @see {@link ../../../docs/architecture/file-exchange.md#share-rules | File exchange: share rules}
  */
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { checkShareable, shareableFiles } from '@co-reiner/core';
+import { checkShareable, decodeText, projectFileList } from '@co-reiner/core';
 
 /** What one message may carry as quoted files when the harness sets no limit of its own. */
 export const DEFAULT_TEXT_LIMIT = 24_000;
 /** A file larger than this is never quoted: it would not fit a message, and is rarely source. */
 const FILE_LIMIT = 200_000;
-/** The most paths a project's file list names; past it, the model finds the rest with `glob`. */
-const LIST_LIMIT = 400;
 
 export interface Refusal {
   path: string;
@@ -36,9 +34,10 @@ async function readShared(root: string, paths: string[]): Promise<{ files: TextF
     if (!info?.isFile()) refused.push({ path: rel, reason: 'not a file' });
     else if (info.size > FILE_LIMIT) refused.push({ path: rel, reason: 'too large to send as text' });
     else {
-      const text = await readFile(full, 'utf8');
-      if (text.includes('\0')) refused.push({ path: rel, reason: 'not a text file' });
-      else files.push({ path: rel, text });
+      // Decoded as grep decodes it: a UTF-16 file is quoted as its text, and binary means the same in both.
+      const decoded = decodeText(new Uint8Array(await readFile(full)));
+      if (!decoded) refused.push({ path: rel, reason: 'not a text file' });
+      else files.push({ path: rel, text: decoded.text });
     }
   }
   return { files, refused };
@@ -57,13 +56,26 @@ export interface QuotedFiles {
   text: string;
   /** The files quoted. */
   sent: string[];
-  /** Files that fit no longer within the limit: the model may ask for them in a later call. */
+  /** Files that fit a message but no longer this one: the model may ask for them in a later call. */
   left: string[];
+  /** Files never sent, each with the reason; one too large for any message is among them. */
   refused: Refusal[];
 }
 
-/** Quote the files the share rules allow, in order, as many as fit `limit` characters. */
-export async function quoteFiles(root: string, paths: string[], limit: number): Promise<QuotedFiles> {
+/** Why a file that no message could hold is refused: said so that the model does not ask for it again. */
+const TOO_LARGE_FOR_A_MESSAGE = 'too large to quote in one message, so asking again will not send it';
+
+/**
+ * Quote the files the share rules allow, in order, as many as fit `limit` characters. `whole` is what an
+ * empty message holds (`limit` when nothing else is quoted yet): a file larger than that on its own is
+ * refused, not left for later, because asking again would never send it.
+ */
+export async function quoteFiles(
+  root: string,
+  paths: string[],
+  limit: number,
+  whole: number = limit,
+): Promise<QuotedFiles> {
   const { files, refused } = await readShared(root, paths);
   const parts: string[] = [];
   const sent: string[] = [];
@@ -71,7 +83,8 @@ export async function quoteFiles(root: string, paths: string[], limit: number): 
   let used = 0;
   for (const f of files) {
     const q = quote(f);
-    if (used + q.length > limit) left.push(f.path);
+    if (q.length > whole) refused.push({ path: f.path, reason: TOO_LARGE_FOR_A_MESSAGE });
+    else if (used + q.length > limit) left.push(f.path);
     else {
       parts.push(q);
       sent.push(f.path);
@@ -95,7 +108,7 @@ export function quotedLines(q: QuotedFiles): string[] {
 export interface ProjectList {
   /** The list of project files, and how to get their content. */
   intro: string;
-  /** How many files the project has (the list names at most `LIST_LIMIT`). */
+  /** How many files the project has (a large project's list comes in pages, from core). */
   count: number;
 }
 
@@ -105,10 +118,8 @@ export interface ProjectList {
  * does not need. The list follows the share rules alone: the search settings (`include`, `exclude`) are for
  * `glob` and `grep`, so they neither hide a shareable file here nor list one `share_files` would refuse.
  */
-export async function projectList(root: string): Promise<ProjectList> {
-  const paths = await shareableFiles(root);
-  const listed = paths.slice(0, LIST_LIMIT);
-  const more = paths.length - listed.length;
-  const list = `The files of my project (${paths.length}): ${listed.join(', ')}${more ? `, and ${more} more (find them with glob)` : ''}.`;
-  return { intro: `${list} Ask for the files you need with share_files.`, count: paths.length };
+export async function projectList(root: string, off: readonly string[] = []): Promise<ProjectList> {
+  // A large project's list is not cut short: the text says how to get it in pages with list_files.
+  const list = await projectFileList(root, undefined, off);
+  return { intro: `${list.text} Ask for the files you need with share_files.`, count: list.count };
 }

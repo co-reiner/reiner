@@ -17,6 +17,7 @@ import {
   outgoingDir,
   projectName,
   readTransferState,
+  stopCheck,
   type TransferContext,
   type TransferState,
 } from './store.ts';
@@ -75,6 +76,7 @@ export async function refreshPrimary(
       `The project changed${known ? ` since ${known.file}` : ''}: sending an up-to-date full pack.`,
     );
   const pack = await packProject({
+    ...stopCheck(ctx),
     root: ctx.host.root,
     outDir: outgoingDir(ctx),
     fileName: partPackName(projectName(ctx)),
@@ -88,7 +90,12 @@ export async function refreshPrimary(
 }
 
 async function full(ctx: TransferContext, s: TransferState, note: string): Promise<Refresh> {
-  const pack = await packProject({ root: ctx.host.root, outDir: outgoingDir(ctx), index: s.index });
+  const pack = await packProject({
+    root: ctx.host.root,
+    outDir: outgoingDir(ctx),
+    index: s.index,
+    ...stopCheck(ctx),
+  });
   return { pack, view: pack.digest ?? '', note };
 }
 
@@ -113,6 +120,7 @@ export function withPack(s: TransferState, chatId: string, pack: PackResult, vie
 /** Some of the project's files as the part pack `<project>.part.zip.docx` (for chats without a full pack). */
 export function packPart(ctx: TransferContext, files: string[]): Promise<PackResult> {
   return packProject({
+    ...stopCheck(ctx),
     root: ctx.host.root,
     outDir: outgoingDir(ctx),
     fileName: partPackName(projectName(ctx)),

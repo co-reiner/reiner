@@ -7,14 +7,63 @@
  */
 import type { PreparedPrompt, ToolRunOptions } from '../exchange.ts';
 import type { FileFilter } from '../transfer/share.ts';
+import { projectFileList } from '../transfer/share.ts';
 import { answerExternalCalls } from './external.ts';
+import { listFolders } from './folders.ts';
 import { INVALID_CALL_ID, type ParsedTools, type ToolAnswer, type ToolCall, toolResult } from './protocol.ts';
 import { GLOB_LIMIT, GREP_LIMIT, globFiles, grepFiles, searchFilter } from './search.ts';
 
-export type SearchCall = Extract<ToolCall, { tool: 'glob' | 'grep' }>;
+export type SearchCall = Extract<ToolCall, { tool: 'glob' | 'grep' | 'list_files' | 'list_folders' }>;
 export type TaskCall = Extract<ToolCall, { tool: 'run_task' }>;
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/**
+ * Every file the share rules allow, by name; the search settings do not narrow it, as with /pack's list.
+ * A folder that is not a git repository goes back as the answer, so the other calls of the round get theirs.
+ */
+async function answerListFiles(
+  root: string,
+  page: number | undefined,
+  who: string,
+  off: readonly string[],
+): Promise<ToolAnswer> {
+  try {
+    const list = await projectFileList(root, page, off);
+    const which = list.pages > 1 ? (page ? `, page ${page} of ${list.pages}` : `: ${list.pages} pages`) : '';
+    return {
+      lines: [list.text],
+      summary: `${who} listed the project: ${plural(list.count, 'file')}${which}.`,
+    };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return { lines: [message], summary: `${who} asked for the project's files: ${message}` };
+  }
+}
+
+/** The folders below a start folder, as the share rules allow; a bad start folder goes back as the answer. */
+async function answerListFolders(
+  root: string,
+  call: Extract<SearchCall, { tool: 'list_folders' }>,
+  who: string,
+): Promise<ToolAnswer> {
+  const where = call.path || 'the project root';
+  try {
+    const text = await listFolders(root, call.path, call.depth ?? 1);
+    return { lines: [text], summary: `${who} listed the folders under ${where}.` };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return { lines: [message], summary: `${who} asked for the folders under ${where}: ${message}` };
+  }
+}
+
+/** What a search call is about, for the lines shown to the user. */
+export const searchWhat = (call: SearchCall): string =>
+  call.tool === 'list_files'
+    ? 'the project files'
+    : call.tool === 'list_folders'
+      ? `the folders under ${call.path || 'the project root'}`
+      : call.pattern;
 
 async function answerGlob(
   root: string,
@@ -22,15 +71,21 @@ async function answerGlob(
   filter: FileFilter,
   who: string,
 ): Promise<ToolAnswer> {
-  const found = await globFiles(root, call.pattern, filter);
-  const shown = found.total > found.files.length ? ` (first ${GLOB_LIMIT} shown; narrow the pattern)` : '';
-  const head = found.total
-    ? `${plural(found.total, 'file')} match ${call.pattern}${shown}:`
-    : `no files match ${call.pattern}.`;
-  return {
-    lines: [head, ...found.files],
-    summary: `${who} listed ${call.pattern}: ${plural(found.total, 'file')}.`,
-  };
+  try {
+    const found = await globFiles(root, call.pattern, filter);
+    const shown = found.total > found.files.length ? ` (first ${GLOB_LIMIT} shown; narrow the pattern)` : '';
+    const head = found.total
+      ? `${plural(found.total, 'file')} match ${call.pattern}${shown}:`
+      : `no files match ${call.pattern}.`;
+    return {
+      lines: [head, ...found.files],
+      summary: `${who} listed ${call.pattern}: ${plural(found.total, 'file')}.`,
+    };
+  } catch (e) {
+    // A pattern that cannot be read, or no git repository: the model gets the error back.
+    const message = e instanceof Error ? e.message : String(e);
+    return { lines: [message], summary: `${who} listed ${call.pattern}: ${message}` };
+  }
 }
 
 async function answerGrep(
@@ -63,7 +118,7 @@ async function answerGrep(
       summary: `${who} searched for /${call.pattern}/${where}: ${counts}.`,
     };
   } catch (e) {
-    // A bad regular expression: the model gets the error back and can try again.
+    // A bad regular expression, or one refused as too slow: the model gets the error back and can try again.
     const message = e instanceof Error ? e.message : String(e);
     return { lines: [message], summary: `${who} searched for /${call.pattern}/: ${message}` };
   }
@@ -79,7 +134,11 @@ export function answerSearchCall(
   call: SearchCall,
   filter: FileFilter,
   who: string,
+  /** Tools turned off: an answer never points at one. */
+  off: readonly string[] = [],
 ): Promise<ToolAnswer> {
+  if (call.tool === 'list_files') return answerListFiles(root, call.page, who, off);
+  if (call.tool === 'list_folders') return answerListFolders(root, call, who);
   return call.tool === 'glob' ? answerGlob(root, call, filter, who) : answerGrep(root, call, filter, who);
 }
 
@@ -98,6 +157,8 @@ export async function answerTaskCall(call: TaskCall, opts: ToolRunOptions, who: 
 }
 
 export interface SearchToolsOptions extends ToolRunOptions {
+  /** Tools turned off (`tools.off`): answers never point at them. */
+  toolsOff?: readonly string[];
   root: string;
   /** The harness's name, for the lines shown to the user. */
   who: string;
@@ -132,20 +193,22 @@ export async function runSearchTools(
       const done = await answerTaskCall(call, opts, opts.who);
       lines.push(toolResult(call.callId, done.lines.join('\n')));
       summary.push(done.summary);
-    } else if (call.tool !== 'glob' && call.tool !== 'grep') {
+    } else if (call.tool === 'share_files' || call.tool === 'share_project') {
       lines.push(
         toolResult(call.callId, `${call.tool} is not available: ${opts.who} has no way to send files.`),
       );
       summary.push(`${opts.who} asked for ${call.tool}, which this harness cannot do.`);
-    } else if (filterError) {
+    } else if (filterError && call.tool !== 'list_files' && call.tool !== 'list_folders') {
       // The details go to the user, not the model, which cannot fix a setting.
       lines.push(
         toolResult(call.callId, "not run: the user's search settings need fixing. Continue without it."),
       );
-      summary.push(`${opts.who} asked for ${call.tool} ${call.pattern}, not run: ${filterError}`);
+      summary.push(`${opts.who} asked for ${call.tool} ${searchWhat(call)}, not run: ${filterError}`);
     } else {
-      opts.onStatus?.(call.tool === 'glob' ? `Listing ${call.pattern}…` : `Searching for ${call.pattern}…`);
-      const answer = await answerSearchCall(opts.root, call, filter, opts.who);
+      opts.onStatus?.(
+        call.tool === 'grep' ? `Searching for ${call.pattern}…` : `Listing ${searchWhat(call)}…`,
+      );
+      const answer = await answerSearchCall(opts.root, call, filter, opts.who, opts.toolsOff);
       lines.push(toolResult(call.callId, answer.lines.join('\n')));
       summary.push(answer.summary);
     }

@@ -11,6 +11,7 @@ import { type ChatReply, extractToolCalls } from '@co-reiner/core';
 import { describe, expect, it } from 'vitest';
 import { briefing } from '../src/exchange/brief.ts';
 import { createGsExchange } from '../src/exchange/exchange.ts';
+import { createGoogleSearchModule } from '../src/gs/module.ts';
 
 const fence = '```';
 const reply = (markdown: string): ChatReply => ({ markdown, stopped: false, elapsedMs: 1 });
@@ -50,6 +51,31 @@ describe('the first prompt', () => {
     await exchange.queue(['src/*.js']);
     const sent = await exchange.prepare('Look at these.', undefined);
     expect(`${sent.prompt}${briefing(['a.js'])}`).not.toMatch(/reiner/i);
+  });
+
+  it('takes no plugin tools, whose lines and names would name the product', async () => {
+    const { root } = await setup();
+    const module = createGoogleSearchModule({
+      projectRoot: root,
+      profileDir: path.join(root, '.reiner', 'profiles', 'google-search'),
+      stateDir: path.join(root, '.reiner', 'modules', 'google-search'),
+      logDir: path.join(root, '.reiner', 'logs'),
+      browser: { channel: 'auto', headless: true, keepOpen: false },
+      settings: {},
+    });
+    expect(module.noPluginTools).toBe(true);
+  });
+
+  it('briefs again after the conversation was reset, even under the same chat id', async () => {
+    const { exchange } = await setup();
+    const first = await exchange.prepare('One.', undefined);
+    await exchange.afterSend('thread-1', first, 'One.');
+    expect((await exchange.prepare('Two.', 'thread-1')).prompt).toBe('Two.');
+    // The module calls this when it starts a new conversation itself (a relaunch, a robot check).
+    exchange.reset();
+    expect((await exchange.prepare('Three.', 'thread-1')).prompt).toContain(
+      'Notes: this is my own code project.',
+    );
   });
 });
 

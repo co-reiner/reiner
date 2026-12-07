@@ -7,7 +7,15 @@
 import { z } from 'zod';
 import { toolBlocks } from './blocks.ts';
 import { EXTERNAL_TOOL_NAME, type ExternalToolCall, externalCall } from './external.ts';
-import { GLOB_MAX_SPANS, GLOB_MAX_STARS, globSpans, globStars } from './glob.ts';
+import {
+  GLOB_MAX_BRACES,
+  GLOB_MAX_SPANS,
+  GLOB_MAX_STARS,
+  globBraces,
+  globCompiles,
+  globSpans,
+  globStars,
+} from './glob.ts';
 
 /**
  * Tool calls from the model. The model asks Reiner for something by replying with only a fenced code
@@ -23,7 +31,10 @@ import { GLOB_MAX_SPANS, GLOB_MAX_STARS, globSpans, globStars } from './glob.ts'
 export const ShareFilesCall = z
   .object({
     tool: z.literal('share_files'),
-    /** Project-relative paths, each shared earlier in this chat. */
+    /**
+     * Project-relative paths. An exchange that sends packs takes only files shared earlier in this chat; one
+     * that quotes files in messages takes any file the share rules allow.
+     */
     paths: z.array(z.string().min(1).max(500)).max(200).optional(),
     /** Send every file shared earlier in this chat again. */
     all: z.boolean().optional(),
@@ -49,7 +60,11 @@ const GlobPattern = z
   .refine((p) => globSpans(p) <= GLOB_MAX_SPANS, { message: `at most ${GLOB_MAX_SPANS} "**" in a glob` })
   .refine((p) => globStars(p) <= GLOB_MAX_STARS, {
     message: `at most ${GLOB_MAX_STARS} "*" in one name of a glob`,
-  });
+  })
+  .refine((p) => globBraces(p) <= GLOB_MAX_BRACES, {
+    message: `at most ${GLOB_MAX_BRACES} "{a,b}" groups in a glob`,
+  })
+  .refine(globCompiles, { message: 'not a valid glob: check the ranges in "[...]"' });
 
 /** Project files whose path matches a glob (search.ts). Only files the share rules allow are ever listed. */
 export const GlobCall = z.object({
@@ -64,6 +79,22 @@ export const GrepCall = z.object({
   pattern: z.string().min(1).max(300),
   glob: GlobPattern.optional(),
   ignoreCase: z.boolean().optional(),
+  reason: z.string().max(500).optional(),
+});
+
+/** Every project file's path, names only, as the share rules allow (`messages` mode's /pack list). */
+export const ListFilesCall = z.object({
+  tool: z.literal('list_files'),
+  /** A large project's list comes in pages; without it, a large project's answer says how many. */
+  page: z.coerce.number().int().min(1).max(100_000).optional(),
+  reason: z.string().max(500).optional(),
+});
+
+/** The project's folders under `path` (the root by default), `depth` levels down (1 by default). */
+export const ListFoldersCall = z.object({
+  tool: z.literal('list_folders'),
+  path: z.string().max(500).optional(),
+  depth: z.coerce.number().int().min(1).max(10).optional(),
   reason: z.string().max(500).optional(),
 });
 
@@ -82,6 +113,8 @@ export type ShareProjectCall = z.infer<typeof ShareProjectCall>;
 export type GlobCall = z.infer<typeof GlobCall>;
 export type GrepCall = z.infer<typeof GrepCall>;
 export type RunTaskCall = z.infer<typeof RunTaskCall>;
+export type ListFilesCall = z.infer<typeof ListFilesCall>;
+export type ListFoldersCall = z.infer<typeof ListFoldersCall>;
 /** A parsed call with the id its answer carries: the model's `call_id`, or `call_<n>` by position. */
 type WithId<T> = T & { callId: string };
 export type ToolCall =
@@ -89,6 +122,8 @@ export type ToolCall =
   | WithId<ShareProjectCall>
   | WithId<GlobCall>
   | WithId<GrepCall>
+  | WithId<ListFilesCall>
+  | WithId<ListFoldersCall>
   | WithId<RunTaskCall>;
 
 const TOOLS = {
@@ -96,6 +131,8 @@ const TOOLS = {
   share_project: ShareProjectCall,
   glob: GlobCall,
   grep: GrepCall,
+  list_files: ListFilesCall,
+  list_folders: ListFoldersCall,
   run_task: RunTaskCall,
 } as const;
 const TOOL_NAMES = Object.keys(TOOLS) as (keyof typeof TOOLS)[];
@@ -104,6 +141,8 @@ const TOOL_NAMES = Object.keys(TOOLS) as (keyof typeof TOOLS)[];
 export const BUILTIN_TOOLS: { name: keyof typeof TOOLS; detail: string }[] = [
   { name: 'share_files', detail: 'send files the chat has seen again' },
   { name: 'share_project', detail: 'send the whole project (asks first)' },
+  { name: 'list_files', detail: 'list every project file, names only' },
+  { name: 'list_folders', detail: 'list project folders from a start folder, to a depth' },
   { name: 'glob', detail: 'list project files by pattern' },
   { name: 'grep', detail: 'search project files' },
   { name: 'run_task', detail: "run one of the project's tasks (asks first)" },
@@ -230,6 +269,8 @@ export const TOOL_FORMAT_TEXT =
 
 /** What a model is told about the search tools, which any harness can offer (run.ts answers them). */
 export const SEARCH_TOOLS_TEXT = [
+  '- `list_files`, optionally with `page`: lists every project file, names only. A large project comes in pages.',
+  '- `list_folders`, optionally with `path` (a folder; the project root by default) and `depth` (1 by default): lists the folders below it, each with how many files it holds.',
   '- `glob` with `pattern`: lists project files.',
   '- `grep` with `pattern`, and optionally `glob` and `ignoreCase`: returns matching lines as `path:line: text`.',
   '- Files outside the project, and files git ignores, are not listed or sent.',

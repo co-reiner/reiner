@@ -21,6 +21,8 @@ export interface ExchangeHost {
   displayName: string;
   /** The harness's settings read fresh, for search `include` and `exclude`. */
   settings(): Promise<Record<string, unknown>>;
+  /** Tools turned off (`tools.off`): answers never point at one. */
+  toolsOff?(): Promise<string[]>;
 }
 
 /** What the exchange keeps while the session runs. */

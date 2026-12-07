@@ -23,6 +23,7 @@ import {
   signature,
   type TransferContext,
   type TransferState,
+  toolsOff,
 } from './store.ts';
 
 /** Packing for the next prompt, building the prompt as sent, and recording what each chat has had. */
@@ -43,7 +44,7 @@ export function promptMethods(ctx: TransferContext) {
      * uploaded; the model asks for the files it needs.
      */
     async listProject(): Promise<ProjectList> {
-      const project = await projectList(ctx.host.root);
+      const project = await projectList(ctx.host.root, await toolsOff(ctx));
       ctx.pendingText = project;
       return project;
     },

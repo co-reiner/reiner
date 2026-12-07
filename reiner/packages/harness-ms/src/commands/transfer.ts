@@ -10,6 +10,7 @@ import type { CommandHost, HarnessCommand } from '@co-reiner/core';
 import { pad3 } from '@co-reiner/exchange-packs';
 import { cleanUploads } from './clean.ts';
 import { status } from './shared.ts';
+import { directionChoices, directionLines, setIn, setOut } from './transfer-directions.ts';
 import type { ChatHarness } from './types.ts';
 
 /** The /transfer overview: modes, index setting, next patch number. */
@@ -17,12 +18,14 @@ async function transferLines(self: ChatHarness): Promise<string[]> {
   const support = self.transfer;
   const s = await self.exchange.state();
   const pending = self.exchange.pending();
+  const { split } = await self.exchange.directions();
   return [
-    ...support.modes.map((m) => `${m.id === s.mode ? '●' : '○'} ${m.id.padEnd(9)} ${m.label}`),
+    ...support.modes.map((m) => `${m.id === s.mode && !split ? '●' : '○'} ${m.id.padEnd(9)} ${m.label}`),
+    ...(await directionLines(self)),
     `Search index in packs: ${s.index ? 'on' : 'off'}${support.index ? '' : ' (not supported)'}`,
     `Next patch: ${pad3(s.sequence)}${pending ? ` · pack ready: ${path.basename(pending.file)}` : ''}`,
     support.modes.length > 1
-      ? '/transfer <mode> switches · /transfer index on|off · /pack sends the project'
+      ? '/transfer <mode> sets both ways · /transfer out upload|text · /transfer in <mode> · /transfer index on|off · /pack sends the project'
       : '/pack sends the project',
   ];
 }
@@ -44,10 +47,12 @@ async function warnSync(host: CommandHost, self: ChatHarness, what: string): Pro
 
 export const transferCommand = (self: ChatHarness): HarnessCommand => ({
   name: 'transfer',
-  args: '[mode] | index on|off | clean',
-  description: 'How the model sends file changes back (modes depend on the harness)',
+  args: '[mode] | out upload|text | in <mode> | index on|off | clean',
+  description:
+    'How project files go to the model and changes come back: both with a mode, or each with out and in',
   choices: () => [
     ...self.transfer.modes.map((m) => ({ value: m.id, detail: m.label })),
+    ...(self.transfer.modes.length > 1 ? directionChoices(self) : []),
     ...(self.transfer.index
       ? [
           { value: 'index on', detail: 'add the search index to packs' },
@@ -66,6 +71,11 @@ export const transferCommand = (self: ChatHarness): HarnessCommand => ({
       return;
     }
     if (first === 'clean') return cleanUploads(host, self);
+    if (first === 'out' || first === 'in') {
+      const done = first === 'out' ? await setOut(host, self, second) : await setIn(host, self, second);
+      if (done) await warnSync(host, self, 'new setting');
+      return;
+    }
     if (first === 'index') {
       if (second !== 'on' && second !== 'off') {
         host.print({ kind: 'error', text: 'Use /transfer index on or /transfer index off.' });

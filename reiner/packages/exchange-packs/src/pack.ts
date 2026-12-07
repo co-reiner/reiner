@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { checkShareable, gitRepo, NO_GIT } from '@co-reiner/core';
+import { checkShareable, gitRepo, NO_GIT, Stopped } from '@co-reiner/core';
 import { zipSync } from 'fflate';
 import { buildIndex } from './search-index.ts';
 
@@ -45,6 +45,8 @@ export interface PackOptions {
   deletedList?: string[];
   /** For a part pack: the `made` stamp of the full pack it builds on, written into `.reiner/pack.txt`. */
   base?: string;
+  /** True once the user stopped the turn: packing ends between files with `Stopped`, writing nothing. */
+  stopped?: () => boolean;
 }
 
 export interface PackResult {
@@ -167,8 +169,14 @@ export async function packProject(opts: PackOptions): Promise<PackResult> {
     else present.push(file);
   }
   const check = await checkShareable(root, present);
+  // Esc while packing: stop between files, before anything is written.
+  const halt = () => {
+    if (opts.stopped?.()) throw new Stopped();
+  };
+  halt();
   const entries: { file: string; data: Uint8Array }[] = [];
   for (const file of check.allowed) {
+    halt();
     entries.push({ file, data: new Uint8Array(await readFile(path.join(root, ...file.split('/')))) });
   }
   const zipEntries: Record<string, Uint8Array> = {};
@@ -185,13 +193,17 @@ export async function packProject(opts: PackOptions): Promise<PackResult> {
       `${opts.deletedList.join(String.fromCharCode(10))}${String.fromCharCode(10)}`,
     );
   let indexed = 0;
+  halt();
   if (opts.index !== false) {
     const index = await buildIndex(entries, fileName);
     zipEntries['.search/index.sqlite'] = index.db;
     zipEntries['.search/manifest.json'] = index.manifest;
     indexed = index.indexed;
   }
+  // Building the index and the ZIP cannot be stopped part way; check before each.
+  halt();
   const zipped = zipSync(zipEntries, { level: 6 });
+  halt();
   await mkdir(opts.outDir, { recursive: true });
   const file = path.join(opts.outDir, fileName);
   await writeFile(file, zipped);

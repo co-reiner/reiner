@@ -18,10 +18,11 @@ import {
   type PreparedPrompt,
   type ProjectExchange,
   runSearchTools,
+  Stopped,
 } from '@co-reiner/core';
 import { hintSent, runTaskForModel, taskHint } from './checks.ts';
 import { type CommandApi, offerChanges } from './commands.ts';
-import { type PluginTools, pluginLines, pluginLinesSent, pluginTools } from './plugin-host.ts';
+import { type PluginTools, pluginLines, pluginTools } from './plugin-host.ts';
 import { sendRound } from './send.ts';
 import { withoutOff } from './tools-off.ts';
 
@@ -50,8 +51,13 @@ function replyDiffs(reply: ChatReply): { sets: ChangeSet[]; notes: string[] } {
 /** What a turn starts from: text to send, or the open chat's newest reply, picked up again (`/continue`). */
 export type ChatStart = string | { lastReply: true };
 
-/** The next step of a turn: a message to send, or a reply already there to handle. */
-type Step = { prepared: PreparedPrompt; original: string } | { reply: ChatReply; chatId: string | undefined };
+/**
+ * The next step of a turn: a message to send, or a reply already there to handle. `told` marks the chat as
+ * told about the checks and the plugins' tools, for a message that carried those lines.
+ */
+type Step =
+  | { prepared: PreparedPrompt; original: string; told?(chatId: string | undefined): void }
+  | { reply: ChatReply; chatId: string | undefined };
 
 /**
  * The open chat's newest reply, read back from the page as `/history` reads it, to handle again: after a
@@ -102,25 +108,31 @@ export async function runChat(d: ChatDeps, start: ChatStart): Promise<void> {
   };
   try {
     const exchange = module.exchange;
-    const prepare = async (prompt: string, chatId: string | undefined): Promise<PreparedPrompt> => {
+    const prepare = async (prompt: string, chatId: string | undefined): Promise<Step> => {
       // Once per chat, the prompt says which of the project's checks (and the plugins' tools) the model may ask for.
-      const asSent = prompt + (await taskHint(api, chatId)) + (await pluginLines(api, chatId));
-      return exchange ? exchange.prepare(asSent, chatId) : { prompt: asSent, attachments: [] };
+      const hint = await taskHint(api, chatId);
+      const lines = await pluginLines(api, chatId);
+      const asSent = prompt + hint + lines.text;
+      const prepared = exchange
+        ? await exchange.prepare(asSent, chatId)
+        : { prompt: asSent, attachments: [] };
+      // Only a message that carried the lines marks its chat as told: a tool answer sent first does not.
+      const told = (id: string | undefined) => {
+        if (hint) hintSent(api, id);
+        lines.sent(id);
+      };
+      return { prepared, original: prompt, told };
     };
-    let next =
-      typeof start === 'string'
-        ? { prepared: await prepare(start, d.openChatId), original: start }
-        : await lastReply(d, module);
+    let next: Step | undefined =
+      typeof start === 'string' ? await prepare(start, d.openChatId) : await lastReply(d, module);
     for (let round = 0; next; round++) {
-      const sending = !('reply' in next);
       // Esc while the prompt was being prepared (packing can take a while): nothing has left the machine.
-      if (sending && cancelledEarly()) return;
+      if (!('reply' in next) && cancelledEarly()) return;
       const { reply, chatId } =
         'reply' in next ? next : await sendRound(d, module, next.prepared, next.original);
-      if (sending) {
+      if (!('reply' in next)) {
         if (reply.stopped) return;
-        hintSent(api, chatId);
-        pluginLinesSent(api, chatId);
+        next.told?.(chatId);
       }
       const plugins = await pluginTools(api);
       // Calls to tools the user turned off (/tools) are answered with an error, not run.
@@ -135,7 +147,7 @@ export async function runChat(d: ChatDeps, start: ChatStart): Promise<void> {
         api.print({ kind: 'info', text: `Telling ${module.displayName} what was applied…` });
         void api.session.transcript.append({ role: 'user', text: followUp, harness: module.id });
         d.setStreaming('');
-        next = { prepared: await prepare(followUp, chatId), original: followUp };
+        next = await prepare(followUp, chatId);
         round = -1;
         continue;
       }
@@ -160,7 +172,9 @@ export async function runChat(d: ChatDeps, start: ChatStart): Promise<void> {
       next = { prepared, original: '' };
     }
   } catch (error) {
-    api.print({ kind: 'error', text: errorText(error) });
+    // Esc while a tool was packing: a stop the user asked for, not an error.
+    if (error instanceof Stopped) api.print({ kind: 'info', text: error.message });
+    else api.print({ kind: 'error', text: errorText(error) });
   } finally {
     d.setStreaming(null);
     d.setBusy(null);
@@ -204,6 +218,8 @@ async function answerTools(
     onStatus: d.setBusy,
     runTask: (name: string, reason?: string) => runTaskForModel(d.api, name, reason),
     callExternal: (name: string, args: Record<string, unknown>) => plugins.call(name, args),
+    // Esc ends long tool work (packing) between files instead of waiting for it.
+    stopped: () => d.cancel.current,
   };
   const { session } = d.api;
   const result = exchange

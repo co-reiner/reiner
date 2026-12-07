@@ -14,6 +14,9 @@ export interface CommandsDeps extends Omit<CommandApiDeps, 'checks' | 'chat'> {
   setStreaming(markdown: string | null): void;
 }
 
+/** What a prompt or command gets while a turn is still at work between its steps. */
+export const STILL_RUNNING = 'The last turn is still running: wait for it to finish, then send this again.';
+
 /** The command API for this render, the Esc flag, and a way to start a chat turn. */
 export function useCommands(d: CommandsDeps) {
   // Esc during a turn: the key handler raises it, the chat loop reads it between its steps.
@@ -32,6 +35,12 @@ export function useCommands(d: CommandsDeps) {
   const api = createCommandApi({ ...rest, checks: checks.current, chat });
   chatRef.current = async (start) => {
     const { trackChat, refreshCache, openChat } = d.harness;
+    // One turn at a time: between a turn's steps there is a moment with no spinner, and a second turn
+    // started then would run alongside the first.
+    if (running.current) {
+      d.print({ kind: 'info', text: STILL_RUNNING });
+      return;
+    }
     running.current = true;
     try {
       await runChat(

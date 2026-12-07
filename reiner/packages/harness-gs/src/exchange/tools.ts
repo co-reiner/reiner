@@ -5,12 +5,12 @@
  * @see {@link ../../../../docs/architecture/tool-protocol.md#who-answers-a-call | Tool protocol: who answers a call}
  */
 import {
-  answerExternalCalls,
   answerSearchCall,
   answerTaskCall,
   INVALID_CALL_ID,
   type ParsedTools,
   type PreparedPrompt,
+  searchWhat,
   shareableFiles,
   type ToolCall,
   type ToolRunOptions,
@@ -83,19 +83,18 @@ export async function answerCalls(
     else if (call.tool === 'share_project') await shareProject(run, call);
     else {
       if (call.tool !== 'run_task') {
-        opts.onStatus?.(call.tool === 'glob' ? `Listing ${call.pattern}…` : `Searching for ${call.pattern}…`);
+        opts.onStatus?.(
+          call.tool === 'grep' ? `Searching for ${call.pattern}…` : `Listing ${searchWhat(call)}…`,
+        );
       }
       const answer =
         call.tool === 'run_task'
           ? await answerTaskCall(call, opts, who)
-          : await answerSearchCall(ctx.root, call, filter, who);
+          : await answerSearchCall(ctx.root, call, filter, who, (await ctx.toolsOff?.()) ?? []);
       run.lines.push(toolResult(call.callId, answer.lines.join('\n')));
       run.summary.push(answer.summary);
     }
   }
-  const external = await answerExternalCalls(parsed.external ?? [], opts, who);
-  run.lines.push(...external.lines);
-  run.summary.push(...external.summary);
   let carried = { text: '', attachments: [] as string[] };
   try {
     carried = await carry(ctx, [...run.files.values()]);
@@ -110,6 +109,5 @@ export async function answerCalls(
   const prompt = [...run.lines, ...(carried.text ? ['', carried.text, ''] : []), 'Continue the task.'].join(
     '\n',
   );
-  const attachments = [...carried.attachments, ...external.attachments];
-  return { prepared: { prompt, attachments }, summary: run.summary };
+  return { prepared: { prompt, attachments: carried.attachments }, summary: run.summary };
 }

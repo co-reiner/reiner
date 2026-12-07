@@ -18,7 +18,7 @@ import {
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 const task = (command: string, afterApply = false): TaskConfig => ({
@@ -28,7 +28,7 @@ const task = (command: string, afterApply = false): TaskConfig => ({
 });
 
 /** A stand-in for the TUI: a project with two scripts, scripted y/N answers, and what was asked and printed. */
-function setup(tasks: Record<string, TaskConfig>, answers: boolean[]) {
+function setup(tasks: Record<string, TaskConfig>, answers: boolean[], off: string[] = []) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'reiner-checks-'));
   dirs.push(root);
   writeFileSync(path.join(root, 'ok.mjs'), "console.log('fine');");
@@ -40,6 +40,7 @@ function setup(tasks: Record<string, TaskConfig>, answers: boolean[]) {
       root,
       harness: { displayName: 'Alpha Harness' },
       tasks: async () => tasks,
+      config: { tools: { off } },
       transcript: { append: async () => {} },
     },
     checks: newChecksState(),
@@ -125,5 +126,10 @@ describe('telling the model which tasks exist', () => {
     api.checks.told.add('chat-1');
     expect(await taskHint(api, 'chat-1')).toBe('');
     expect(await taskHint(setup({}, []).api, 'chat-1')).toBe('');
+  });
+
+  it('says nothing of run_task when the user turned it off', async () => {
+    const { api } = setup({ test: task('node ok.mjs') }, [], ['run_task']);
+    expect(await taskHint(api, 'chat-1')).toBe('');
   });
 });

@@ -190,6 +190,8 @@ export async function openSession(start: string, opts: OpenSessionOptions = {}):
       settings: config.harnesses[entry.id] ?? entry.defaultSettings ?? {},
       // Read from the config file each time, so an edit counts without a restart.
       readSettings: async () => (await load()).harnesses[entry.id] ?? entry.defaultSettings ?? {},
+      // As /tools last saved it in this session.
+      toolsOff: async () => config.tools.off,
     });
 
   const session: Session = {

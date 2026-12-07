@@ -33,7 +33,11 @@ Built. `/plugin add <name>` in the TUI, or `reiner plugin add <name>` from the s
 - A name means Reiner's own package (`voice` is `@co-reiner/voice`); a scoped name is taken as it is. npm
   installs it into `~/.reiner/plugins/`, which has its own `package.json` and `node_modules/`, and
   `plugins.json` there lists what was added.
-- A folder (a plugin under development) is registered where it is, with no npm.
+- A folder (a plugin under development) is registered where it is, with no npm. It has to be written as
+  a path (`./my-plugin`, `~/my-plugin`, an absolute path): a bare name always means an npm package, even
+  when a folder of that name is in the current folder, so a project cannot slip its own code in.
+- A harness can take no plugin tools (`HarnessModule.noPluginTools`, set by the Google Search harness):
+  the plugins' tool lines and tools are then left out for it; their slash commands stay.
 - `/plugin` lists the plugins of this run and the added ones; `/plugin off <name>` stops loading one and
   `/plugin on <name>` loads it again. Nothing is uninstalled.
 - An added plugin loads when Reiner starts, so adding one says to restart. One that fails to load is
