@@ -4,7 +4,7 @@
  * @see {@link ../../../../docs/architecture/cli-ux.md#keys | CLI and TUI: keys}
  * @see {@link ../../../../docs/architecture/tool-protocol.md#project-tasks | Tool protocol: project tasks}
  */
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { type ChatStart, runChat } from './chat-loop.ts';
 import { newChecksState } from './checks.ts';
 import { type CommandApiDeps, createCommandApi } from './command-api.ts';
@@ -24,14 +24,24 @@ export function useCommands(d: CommandsDeps) {
   // API needs to reach the chat, and the chat needs the API: the ref ties the two together.
   const chatRef = useRef<(start: ChatStart) => Promise<void>>(async () => {});
   const chat = (start: ChatStart) => chatRef.current(start);
+  // True while a turn runs, so a plugin acting on its own (voice) waits for it to end.
+  const running = useRef(false);
+  // Goes up each time a turn ends, whoever started it.
+  const [turns, setTurns] = useState(0);
   const { setStreaming, ...rest } = d;
   const api = createCommandApi({ ...rest, checks: checks.current, chat });
-  chatRef.current = (start) => {
+  chatRef.current = async (start) => {
     const { trackChat, refreshCache, openChat } = d.harness;
-    return runChat(
-      { api, setBusy: d.setBusy, setStreaming, trackChat, refreshCache, openChatId: openChat?.id, cancel },
-      start,
-    );
+    running.current = true;
+    try {
+      await runChat(
+        { api, setBusy: d.setBusy, setStreaming, trackChat, refreshCache, openChatId: openChat?.id, cancel },
+        start,
+      );
+    } finally {
+      running.current = false;
+      setTurns((n) => n + 1);
+    }
   };
-  return { api, cancel, chat };
+  return { api, cancel, chat, running, turns };
 }

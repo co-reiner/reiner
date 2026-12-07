@@ -22,6 +22,8 @@ export interface KeyState {
   prompt: PromptState;
   setBusy(label: string | null): void;
   setQuestion(question: Question | null): void;
+  /** Esc with nothing under way: a plugin may use it (voice stops speaking). True when one did. */
+  escapePlugins?(): boolean;
 }
 
 /**
@@ -61,6 +63,7 @@ export function useAppKeys(k: KeyState): void {
       return;
     }
     if (k.busy || k.choosing) return;
+    if (key.escape && k.menu.length === 0 && k.streaming === null && k.escapePlugins?.()) return;
     const { menu, highlighted, prompt } = k;
     const { history, historyIndex } = prompt;
     if (menu.length > 0 && (key.upArrow || key.downArrow)) {

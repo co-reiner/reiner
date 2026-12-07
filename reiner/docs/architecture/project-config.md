@@ -32,8 +32,9 @@ profile. Delete the folder and the project is back to a clean state.
 Project config overrides global config, and CLI flags override both.
 
 The project root is the nearest folder, from where Reiner starts upwards, that has a `.reiner/` folder;
-with none, the start folder. The home folder is skipped on the way up (2026-11-11): its `.reiner/` is
-this global one, and counting it would make the home folder the project of every new folder below it. The
+with none, the start folder. The home folder is skipped on the way up: its `.reiner/` is this global one
+(with the plugins added on demand), and counting it would make the home folder the project of every new
+folder below it. The search stops at the home folder, since nothing above it is the user's project. The
 home folder is still a project when Reiner is started in it.
 
 ## Example `config.jsonc`
@@ -129,6 +130,18 @@ Why it is safe to switch on:
 What it does not do: it does not isolate the run. A task has your user's access to the machine, as it
 does when you run it yourself.
 
+## Plugin defaults
+
+Built. A plugin may write its settings into the project's config so people find and change them there
+(`addConfigDefaults` in `core/src/config-defaults.ts`). `reiner init` does it for every plugin that has
+`defaults` ([plugins](plugins.md#the-contract)); for a project that already exists, `/mcp init` writes the
+MCP block (`toolDetail`, and an empty `servers` with an example server in its comment) and `/voice install`
+the voice block. A comment may run over several lines. Only
+settings the block does not have yet go in, each with a `//` comment line above it; what the user set, and
+their comments, stay, and a block setting already there gets only its missing keys. It creates the file and
+the block when needed and reports what it added. **Why only missing ones:** the file is the user's; a
+plugin fills gaps and never changes a value.
+
 ## MCP servers
 
 Built. The MCP plugin reads this block; core keeps it as it is ([plugins.md](plugins.md)). `mcp.servers` names MCP servers whose tools the model
@@ -164,7 +177,8 @@ tool as `<server>__<tool>` (`figma__get_metadata`), so a name has no `_`.
 
 `mcp.toolDetail` (beside `servers`) says what the once-per-chat prompt line gives for each tool:
 `"names"` (the default; the model looks a tool up with `reiner__describe_tool` when it needs more) or
-`"arguments"` (names and argument names). `/mcp detail names|arguments` sets it in the project's config
+`"arguments"` (names and argument names). `/mcp detail names|arguments` sets it in the project's config,
+and `/mcp init` writes both settings with comments ([plugin defaults](#plugin-defaults))
 ([tool-protocol.md](tool-protocol.md#external-tools-mcp)).
 
 What to know before adding one:

@@ -123,7 +123,8 @@ export async function runChat(d: ChatDeps, start: ChatStart): Promise<void> {
       }
       const plugins = await pluginTools(api);
       const tools = extractToolCalls(reply.markdown, plugins.names);
-      if (!hasToolCalls(tools)) {
+      // Calls that need no answer (voice's speak) run here, and the reply counts as one with no calls.
+      if ((await runQuietCalls(d, tools, plugins)) || !hasToolCalls(tools)) {
         const found = exchange ? await exchange.collect(reply, d.setBusy) : replyDiffs(reply);
         // What became of the changes (and any failing check the user wants fixed) is the next prompt, so a
         // model that sends one file at a time goes on with the next.
@@ -163,6 +164,21 @@ export async function runChat(d: ChatDeps, start: ChatStart): Promise<void> {
     d.setBusy(null);
     d.refreshCache();
   }
+}
+
+/**
+ * When every call in a reply is to a plugin's quiet tool (`PluginSession.quiet`), run them and say so: no
+ * answer goes back to the model just to say they ran. False, and nothing run, when any other call is there.
+ */
+async function runQuietCalls(d: ChatDeps, tools: ParsedTools, plugins: PluginTools): Promise<boolean> {
+  const external = tools.external ?? [];
+  if (tools.calls.length || tools.errors.length || external.length === 0) return false;
+  if (!external.every((c) => plugins.quiet(c.tool))) return false;
+  for (const c of external) {
+    const answer = await plugins.call(c.tool, c.arguments);
+    if (answer.summary) d.api.print({ kind: 'info', text: answer.summary });
+  }
+  return true;
 }
 
 /**

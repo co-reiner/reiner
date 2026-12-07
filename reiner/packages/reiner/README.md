@@ -99,18 +99,20 @@ steps.
 **In the terminal UI:** type a prompt and press `Enter` (the prompt is a single line). `Esc` stops the turn: a reply that is still being written, or a prompt that has not been sent yet. Typing `/` lists the commands, with suggestions for
 their arguments.
 
-| Command                        | Does                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------ |
-| `/help`                        | Lists every command.                                                                 |
-| `/harness [id]`                | Lists harnesses, or switches and makes it the project's default.                     |
-| `/status [--check]`            | Shows the project, harness, browser and sign-in.                                     |
-| `/browser show\|hide`          | Shows the browser window, or runs it in the background.                              |
-| `/mcp [reload]`                | Lists your MCP servers and their tools; `reload` restarts them.                      |
-| `/mcp tools`                   | Ticks which MCP servers and tools the model is offered (a tree).                     |
-| `/mcp detail names\|arguments` | Sets whether the model is told tool names only, or arguments too.                    |
-| `/continue`                    | Picks up the chat's last reply again: answers its tool calls, or offers its changes. |
-| `/rounds [n]`                  | Shows or sets how many tool rounds may follow one prompt (default 5).                |
-| `/clear`, `/exit`              | Clears the screen; quits.                                                            |
+| Command                        | Does                                                                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `/help`                        | Lists every command.                                                                                                              |
+| `/harness [id]`                | Lists harnesses, or switches and makes it the project's default.                                                                  |
+| `/status [--check]`            | Shows the project, harness, browser and sign-in.                                                                                  |
+| `/browser show\|hide`          | Shows the browser window, or runs it in the background.                                                                           |
+| `/mcp [reload]`                | Lists your MCP servers and their tools; `reload` restarts them.                                                                   |
+| `/mcp tools`                   | Ticks which MCP servers and tools the model is offered (a tree).                                                                  |
+| `/mcp detail names\|arguments` | Sets whether the model is told tool names only, or arguments too.                                                                 |
+| `/mcp init`                    | Writes the MCP settings, with comments and an example server, into the project's config. `reiner init` does it for a new project. |
+| `/continue`                    | Picks up the chat's last reply again: answers its tool calls, or offers its changes.                                              |
+| `/rounds [n]`                  | Shows or sets how many tool rounds may follow one prompt (default 5).                                                             |
+| `/plugin [add <name>]`         | Lists the plugins, or adds one on demand, e.g. `/plugin add voice`.                                                               |
+| `/clear`, `/exit`              | Clears the screen; quits.                                                                                                         |
 
 Each harness adds its own commands (sign-in, chats, models, file exchange), listed first in `/help`. For
 Microsoft 365 Copilot they are in [its README](https://www.npmjs.com/package/@co-reiner/harness-ms#commands).
@@ -124,6 +126,9 @@ Microsoft 365 Copilot they are in [its README](https://www.npmjs.com/package/@co
   those operations are declined. Other commands still do their normal work, such as signing in, sending a
   prompt or uploading packs.
 - `reiner init`, `reiner harness [id]` and `reiner status [--check]` set up and inspect the project.
+- `reiner plugin add <name>` adds a plugin, the same as `/plugin add`. **Voice mode** is one: talk with
+  the model in a room, with speech handled on your computer. See
+  [`@co-reiner/voice`](https://www.npmjs.com/package/@co-reiner/voice).
 - Options for any run, before or after the command: `--harness <id>`, `--show-browser`, `--hide-browser`,
   and `--keep-browser` (keep a one-shot command's window open).
 

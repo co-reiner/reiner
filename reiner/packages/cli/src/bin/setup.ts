@@ -3,6 +3,7 @@
  * @see {@link ../../../../docs/architecture/cli-ux.md#entry-points | CLI and TUI: entry points}
  * @see {@link ../../../../docs/architecture/overview.md#harnesses-and-the-live-browser | Architecture overview: harnesses and the live browser}
  */
+import { writePluginDefaults } from '../plugins.ts';
 import { NO_HARNESSES, openSession } from '../session.ts';
 import { type GlobalFlags, program, startDir } from './context.ts';
 
@@ -29,6 +30,10 @@ export function registerSetup(): void {
         return;
       }
       await session.chooseHarness(session.harness.id);
+      const plugins = session.plugins.map((p) => p.plugin);
+      for (const line of await writePluginDefaults(plugins, session.paths.configFile, session.config)) {
+        console.log(`· ${line}`);
+      }
       console.log(`✓ ${session.root} uses ${session.harness.displayName}. Run \`reiner\` to start.`);
     });
 

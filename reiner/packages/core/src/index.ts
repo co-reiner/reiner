@@ -5,6 +5,7 @@
 export * from './chats.ts';
 export * from './commands.ts';
 export * from './config.ts';
+export * from './config-defaults.ts';
 export * from './exchange.ts';
 export * from './harness.ts';
 export * from './models.ts';
