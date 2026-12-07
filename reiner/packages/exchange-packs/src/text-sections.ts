@@ -30,6 +30,7 @@ export function textToolsSection(heading: string): string {
     '',
     '- `share_files` with `paths` (a list): I quote those files with their current content.',
     '- `share_project`: I send the list of my project files (names only); ask for content with `share_files`.',
+    '- `share_folder` with `path` (a folder): I send that folder in an archive, if I agree to upload it.',
     ...SEARCH_TOOLS_TEXT,
   ].join('\n');
 }

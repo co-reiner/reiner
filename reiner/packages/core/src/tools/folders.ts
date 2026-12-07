@@ -5,8 +5,11 @@
  */
 import { LIST_LIMIT, shareableFiles } from '../transfer/share.ts';
 
-/** A start folder as the model gives it: relative, with `/`, no `..`; empty for the project root. */
-function startOf(raw: string | undefined): string {
+/**
+ * A folder as the model gives it: relative, with `/`, no `..`; empty for the project root. Throws for one
+ * outside the project. `list_folders` and `share_folder` read their `path` with it.
+ */
+export function folderOf(raw: string | undefined): string {
   const clean = (raw ?? '')
     .replace(/\\/g, '/')
     // A leading "./" or a lone "." only: "../x" keeps its dots, to be refused below.
@@ -20,7 +23,7 @@ function startOf(raw: string | undefined): string {
 
 /** The folders under `path` (the root when empty), `depth` levels down, with their file counts. */
 export async function listFolders(root: string, path?: string, depth = 1): Promise<string> {
-  const start = startOf(path);
+  const start = folderOf(path);
   const prefix = start ? `${start}/` : '';
   const files = (await shareableFiles(root)).filter((f) => !prefix || f.startsWith(prefix));
   const where = start || 'the project root';
