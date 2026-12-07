@@ -52,6 +52,16 @@ export const ShareProjectCall = z.object({
   reason: z.string().max(500).optional(),
 });
 
+/**
+ * One folder's files in a pack (`path` relative to the project), as the share rules allow: git's list, so
+ * ignored and secret files are left out. The user is asked first, as for the whole project.
+ */
+export const ShareFolderCall = z.object({
+  tool: z.literal('share_folder'),
+  path: z.string().min(1).max(500),
+  reason: z.string().max(500).optional(),
+});
+
 /** A glob from the model: bounded, so a pattern cannot make one path test run away. */
 const GlobPattern = z
   .string()
@@ -110,6 +120,7 @@ export const RunTaskCall = z.object({
 
 export type ShareFilesCall = z.infer<typeof ShareFilesCall>;
 export type ShareProjectCall = z.infer<typeof ShareProjectCall>;
+export type ShareFolderCall = z.infer<typeof ShareFolderCall>;
 export type GlobCall = z.infer<typeof GlobCall>;
 export type GrepCall = z.infer<typeof GrepCall>;
 export type RunTaskCall = z.infer<typeof RunTaskCall>;
@@ -120,6 +131,7 @@ type WithId<T> = T & { callId: string };
 export type ToolCall =
   | WithId<ShareFilesCall>
   | WithId<ShareProjectCall>
+  | WithId<ShareFolderCall>
   | WithId<GlobCall>
   | WithId<GrepCall>
   | WithId<ListFilesCall>
@@ -129,6 +141,7 @@ export type ToolCall =
 const TOOLS = {
   share_files: ShareFilesCall,
   share_project: ShareProjectCall,
+  share_folder: ShareFolderCall,
   glob: GlobCall,
   grep: GrepCall,
   list_files: ListFilesCall,
@@ -136,17 +149,6 @@ const TOOLS = {
   run_task: RunTaskCall,
 } as const;
 const TOOL_NAMES = Object.keys(TOOLS) as (keyof typeof TOOLS)[];
-
-/** Reiner's own tools with what each does, for `/tools`. */
-export const BUILTIN_TOOLS: { name: keyof typeof TOOLS; detail: string }[] = [
-  { name: 'share_files', detail: 'send files the chat has seen again' },
-  { name: 'share_project', detail: 'send the whole project (asks first)' },
-  { name: 'list_files', detail: 'list every project file, names only' },
-  { name: 'list_folders', detail: 'list project folders from a start folder, to a depth' },
-  { name: 'glob', detail: 'list project files by pattern' },
-  { name: 'grep', detail: 'search project files' },
-  { name: 'run_task', detail: "run one of the project's tasks (asks first)" },
-];
 
 export interface ParsedTools {
   calls: ToolCall[];
@@ -258,20 +260,3 @@ export const INVALID_CALL_ID = 'invalid_call';
  */
 export const toolResult = (callId: string, output: string): string =>
   JSON.stringify({ type: 'function_call_output', call_id: callId, output });
-
-/**
- * The paragraph that teaches a model the call format, for a harness's instructions. Its wording is the one
- * Copilot accepted: it describes when a call helps and what one looks like, in the user's voice, with the
- * short form of a call (`name` and `arguments`).
- */
-export const TOOL_FORMAT_TEXT =
-  'When a project file or archive is missing, or a search of my project would help, request it with a tool call. A tool call is a reply that contains only one code block labelled `reiner-tool`, holding one JSON object with a name and its arguments, for example `{"name":"grep","arguments":{"pattern":"TODO","glob":"*.ts"}}`. The result comes back in my next message as one line of JSON with an `output` field.';
-
-/** What a model is told about the search tools, which any harness can offer (run.ts answers them). */
-export const SEARCH_TOOLS_TEXT = [
-  '- `list_files`, optionally with `page`: lists every project file, names only. A large project comes in pages.',
-  '- `list_folders`, optionally with `path` (a folder; the project root by default) and `depth` (1 by default): lists the folders below it, each with how many files it holds.',
-  '- `glob` with `pattern`: lists project files.',
-  '- `grep` with `pattern`, and optionally `glob` and `ignoreCase`: returns matching lines as `path:line: text`.',
-  '- Files outside the project, and files git ignores, are not listed or sent.',
-];

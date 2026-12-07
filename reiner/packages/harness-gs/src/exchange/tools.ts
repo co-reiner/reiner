@@ -80,7 +80,13 @@ export async function answerCalls(
   const filter = await filterOf(ctx);
   for (const call of parsed.calls) {
     if (call.tool === 'share_files') await shareFiles(run, call);
-    else if (call.tool === 'share_project') await shareProject(run, call);
+    else if (call.tool === 'share_folder') {
+      // This exchange sends files one by one, never in a pack.
+      run.lines.push(
+        toolResult(call.callId, 'share_folder is not available here: ask for the files with share_files.'),
+      );
+      run.summary.push(`${ctx.displayName} asked for the folder ${call.path}: not available here.`);
+    } else if (call.tool === 'share_project') await shareProject(run, call);
     else {
       if (call.tool !== 'run_task') {
         opts.onStatus?.(

@@ -193,7 +193,7 @@ export async function runSearchTools(
       const done = await answerTaskCall(call, opts, opts.who);
       lines.push(toolResult(call.callId, done.lines.join('\n')));
       summary.push(done.summary);
-    } else if (call.tool === 'share_files' || call.tool === 'share_project') {
+    } else if (call.tool === 'share_files' || call.tool === 'share_project' || call.tool === 'share_folder') {
       lines.push(
         toolResult(call.callId, `${call.tool} is not available: ${opts.who} has no way to send files.`),
       );

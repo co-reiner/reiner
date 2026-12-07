@@ -158,7 +158,9 @@ How a harness takes files (packs, reply modes, cloud storage) is in its README; 
   nothing changes. Files the model overwrites are not backed up, so keep your work committed.
 - **Tools:** the model can ask Reiner for `glob` and `grep` over the same files a pack could hold (plus
   git-ignored files you `include`). Their results go to the model without asking. It can also ask for
-  files again with `share_files`, and for the whole project with `share_project` (after you approve).
+  files again with `share_files`, for one folder with `share_folder`, and for the whole project with
+  `share_project` (after you approve each). Where packs are not uploaded, `share_folder` asks you to upload
+  that folder once; if you decline, the model is told to use the listing and search tools instead.
 
 ## Configuration
 
@@ -184,13 +186,13 @@ command-line options win over both. Edits to harness settings count without a re
 
 **Every harness:**
 
-| Key            | Default | Effect                                                                                                            |
-| -------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
-| `include`      | `[]`    | Glob patterns for git-ignored files the `glob` and `grep` tools may search anyway, e.g. generated code.           |
-| `exclude`      | `[]`    | Glob patterns for files those tools never search. Wins over `include` and over git.                               |
-| `staleMinutes` | `10`    | Minutes a chat may be idle before its next prompt carries a full pack again.                                      |
-| `packMaxFiles` | `4000`  | The most files `share_project` packs; a larger project is refused, and the model lists folders and files instead. |
-| `packMaxMB`    | `100`   | The most megabytes of files (before compression) `share_project` packs.                                           |
+| Key            | Default | Effect                                                                                                                            |
+| -------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `include`      | `[]`    | Glob patterns for git-ignored files the `glob` and `grep` tools may search anyway, e.g. generated code.                           |
+| `exclude`      | `[]`    | Glob patterns for files those tools never search. Wins over `include` and over git.                                               |
+| `staleMinutes` | `10`    | Minutes a chat may be idle before its next prompt carries a full pack again.                                                      |
+| `packMaxFiles` | `4000`  | The most files `share_project` or `share_folder` packs; over it nothing is packed, and the model lists folders and files instead. |
+| `packMaxMB`    | `100`   | The most megabytes of files (before compression) `share_project` or `share_folder` packs.                                         |
 
 `include` and `exclude` affect searching only: packs always follow git's ignore rules. Patterns are
 relative to the project root: `**` spans folders, `*` stays in one name, a pattern without `/` matches a

@@ -27,11 +27,18 @@ export async function packLimits(ctx: TransferContext): Promise<{ files: number;
   };
 }
 
-/** What to tell the model instead of a pack: how to find and ask for the files it needs, with the tools that are on. */
-async function instead(ctx: TransferContext): Promise<string> {
+/**
+ * What to tell the model instead of a pack: find what it needs with these tools, the ones that are on, then
+ * ask for those files with `share_files`.
+ */
+export async function instead(
+  ctx: TransferContext,
+  tools: readonly string[] = ['list_folders', 'list_files'],
+): Promise<string> {
   const off = await toolsOff(ctx);
-  const listing = ['list_folders', 'list_files'].filter((t) => !off.includes(t));
-  const find = listing.length ? `Find what you need with ${listing.join(' and ')}, then ask` : 'Ask';
+  const on = tools.filter((t) => !off.includes(t));
+  const named = on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : (on[0] ?? '');
+  const find = on.length ? `Find what you need with ${named}, then ask` : 'Ask';
   return `${find} for those files with share_files.`;
 }
 
@@ -58,14 +65,22 @@ async function sizeUpTo(root: string, files: string[], limit: number): Promise<n
   return bytes;
 }
 
-/**
- * Why the whole project is too big to pack, for the model and for the user, or undefined when it fits.
- * Quickest first: the file count comes with the list git gives (needed anyway), so a project over the count
- * is refused without reading any file's size; sizes are read in parallel batches, stopping once over.
- */
+/** Why the whole project is too big to pack, for the model and for the user, or undefined when it fits. */
 export async function tooBig(ctx: TransferContext): Promise<{ model: string; user: string } | undefined> {
+  return overLimits(ctx, await shareableFiles(ctx.host.root), 'the project');
+}
+
+/**
+ * Why these files are too many or too big for one pack, or undefined when they fit; `what` names them
+ * ("the project", "the folder src/ui"). Quickest first: the count comes with the list (needed anyway), so
+ * over it no size is read; sizes are read in parallel batches, stopping once over.
+ */
+export async function overLimits(
+  ctx: TransferContext,
+  files: string[],
+  what: string,
+): Promise<{ model: string; user: string } | undefined> {
   const limits = await packLimits(ctx);
-  const files = await shareableFiles(ctx.host.root);
   let over: { what: string; setting: string } | undefined;
   if (files.length > limits.files) {
     over = {
@@ -82,7 +97,7 @@ export async function tooBig(ctx: TransferContext): Promise<{ model: string; use
   }
   if (!over) return undefined;
   return {
-    model: `not packed: the project has ${over.what}. ${await instead(ctx)}`,
-    user: `The project has ${over.what}; not packed. Raise "${over.setting}" in the harness's settings in .reiner/config.jsonc to allow it.`,
+    model: `not packed: ${what} has ${over.what}. ${await instead(ctx)}`,
+    user: `${what[0]?.toUpperCase()}${what.slice(1)} has ${over.what}; not packed. Raise "${over.setting}" in the harness's settings in .reiner/config.jsonc to allow it.`,
   };
 }

@@ -20,6 +20,7 @@ import { promptFacts } from '../instructions.ts';
 import { packProject } from '../pack.ts';
 import { tooBig } from './limits.ts';
 import { shareFiles } from './share-files.ts';
+import { shareFolder } from './share-folder.ts';
 import {
   outgoingDir,
   type PackPrepared,
@@ -123,6 +124,8 @@ async function runOne(run: ToolRun, call: ToolCall): Promise<void> {
   const text = sendsText(run.ctx, run.s);
   if (call.tool === 'share_project') return text ? shareProjectText(run, call) : shareProject(run, call);
   if (call.tool === 'share_files') return text ? shareFilesText(run, call) : shareFiles(run, call);
+  // A folder goes as a pack in either mode: where packs are not uploaded, the user is asked for this one.
+  if (call.tool === 'share_folder') return shareFolder(run, call);
   if (call.tool === 'run_task') {
     // Not a pack tool: the host runs the project's tasks, and its answer goes back with the others.
     const done = await answerTaskCall(call, run.opts, run.who);

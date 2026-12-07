@@ -311,6 +311,7 @@ before its files arrive tends to answer at once, without them.
 | --- | --- | --- | --- | --- |
 | `share_files` | `paths` or `all`, `reason` | uploads files the chat has seen | none needed | built |
 | `share_project` | `reason` | uploads a full pack | y/N each time | built |
+| `share_folder` | `path`, `reason` | uploads one folder in a pack (asks to upload once where packs are not uploaded) | y/N each time | built |
 | `list_files` | `page` | none | none needed | built |
 | `list_folders` | `path`, `depth` | none | none needed | built |
 | `glob` | `pattern` | none | none needed | built |

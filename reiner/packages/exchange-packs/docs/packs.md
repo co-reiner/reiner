@@ -248,7 +248,7 @@ Example: [Copilot's custom instructions](../../harness-ms/docs/file-exchange.md#
 
 ## Pack tools
 
-Two of the four tools send files, so they belong to the pack exchange (the call format is in
+Three of the tools send files, so they belong to the pack exchange (the call format is in
 [tool-protocol.md](../../../docs/architecture/tool-protocol.md); `glob` and `grep` are in [file-exchange.md](../../../docs/architecture/file-exchange.md#tools)).
 
 **`share_files`**: `"name":"share_files","arguments":{"paths":["src/a.ts"],"reason":"..."}` or
@@ -266,6 +266,28 @@ Two of the four tools send files, so they belong to the pack exchange (the call 
   and the new pack, then handles the next reply as usual. At most 3 tool rounds in a row.
 - It needs no y/N: either the chat already has the whole project, or only files it has seen go. The TUI
   prints what was asked for, what was sent and what was refused.
+
+**`share_folder`**: `"name":"share_folder","arguments":{"path":"src/ui","reason":"..."}`. One folder in a
+pack (`exchange/share-folder.ts`).
+
+- **Which files:** the ones the share rules allow under that folder, git's list, so ignored files and
+  secrets are left out, as for the whole project. Paths in the pack are relative to the project root. A
+  folder outside the project (absolute, or with `..`), or one with nothing to share, is answered at once.
+- **The same limits as `share_project`** (`packMaxFiles`, `packMaxMB`), checked before asking: over them
+  the model is pointed at the listing tools.
+- **The user says yes first:** "<harness> asks for the folder src/ui (12 files) (reason). Pack and upload
+  it?". Where packs are not uploaded (files go quoted, `/transfer out text`), the question says so and
+  asks to upload this one folder once: "Packs are not uploaded in this project (files go quoted in
+  messages). Upload this folder once as a pack?". A yes uploads it the harness's way (Copilot:
+  `<project>.part.zip.docx`), and the answer says it is a ZIP to unpack, since a chat in that mode was never
+  told about packs.
+- **A no** tells the model: "the user declined to upload the folder src/ui; nothing attached. Find what
+  you need with list_folders, list_files, glob and grep, then ask for those files with share_files", naming
+  only tools that are on.
+- One message carries one pack: a full pack already attached in the reply holds the folder, and a part pack
+  already attached gets the folder's files added. The Google Search harness sends files one by one, so
+  there `share_folder` answers that it is not available. **Why:** between one file and the whole project,
+  a model often needs one folder, and `share_project` was refused or too big for large projects.
 
 **`share_project`**: `"name":"share_project","arguments":{"reason":"..."}`. The whole project in a new full pack, the
 same pack `/pack` makes (git's files; share rules; the search index
