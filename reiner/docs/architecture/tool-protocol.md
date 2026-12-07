@@ -1,8 +1,8 @@
 # Tool protocol
 
-Status: **Built** for the first four tools (2026-11-09): `share_files`, `share_project`, `glob` and `grep`
-([file-exchange.md](file-exchange.md#tools)). The call and result format changed to the function-call
-shape on 2026-11-11 ([below](#call-format-built)). The rest of the tool set, the tool registry and the
+Status: **Built** for the first four tools: `share_files`, `share_project`, `glob` and `grep`
+([file-exchange.md](file-exchange.md#tools)). The call and result format is now the function-call
+shape ([below](#call-format-built)). The rest of the tool set, the tool registry and the
 permission system are **Proposed** ([plan.md](../plan.md)).
 
 The harness model cannot call our tools natively. Instead it writes tool calls as **text** in a fixed
@@ -37,7 +37,7 @@ call, in the shape of OpenAI's `function_call` item.
 | `name` | The tool: `share_files`, `share_project`, `glob` or `grep`. |
 | `arguments` | The tool's arguments as a JSON object. A JSON **string** holding that object is read too, since that is how the API itself carries them. |
 
-**Why this shape (2026-11-11).** The first harness, Microsoft 365 Copilot, offers models of the GPT-5.6
+**Why this shape.** The first harness, Microsoft 365 Copilot, offers models of the GPT-5.6
 family. Those models are trained to call functions through OpenAI's Responses API, where a call is an
 item with `type: "function_call"`, a `call_id`, a `name` and `arguments`, and its answer is an item with
 `type: "function_call_output"`, the same `call_id` and an `output` string
@@ -59,7 +59,7 @@ What the parser allows for:
   mean fewer ways to get a call wrong, and plainer text in the harness's custom instructions
   ([packs.md](../../packages/exchange-packs/docs/packs.md#instructions-and-sections)).
 - **No other shape is read.** The first built shape, `{"tool":"grep","pattern":"TODO"}`, is reported
-  back as not being a function call (dropped 2026-11-11). Run `/instructions sync` to save the current
+  back as not being a function call (it was dropped). Run `/instructions sync` to save the current
   text.
 - **Every call is untrusted input.** The arguments are checked with the tool's zod schema; a block that
   does not parse, names an unknown tool or fails its schema is reported back to the model.
@@ -86,7 +86,7 @@ A registry that tools are added to, with permissions, is still proposed ([plan.m
 
 ## Project tasks
 
-Built (2026-11-12). `run_task` lets the model ask for one of the project's checks by name:
+Built. `run_task` lets the model ask for one of the project's checks by name:
 `{"name":"run_task","arguments":{"name":"test"}}`. The names and their commands are the user's, in the
 project's `tasks` ([project-config.md](project-config.md#tasks)); the call carries no command, and any
 other argument is dropped.
@@ -127,7 +127,32 @@ like any other tool, in the same function-call shape, under the name `<server>__
   are passed on as given (up to 20,000 characters of JSON): the server checks them against its own schema,
   and its error goes back to the model. A `reason`, which Reiner's own tools take, is dropped unless the
   tool has one.
-- **Results.** Text as it is, capped at 20,000 characters with a note on what was left out. An image (a
+- **Results.** Text as it is, up to 20,000 characters. A longer result goes in numbered parts
+  (`mcp/src/plugin/parts.ts`): the first part is headed "Partial result of <tool>: part 1 of 3 (characters
+  1–20,000 of 57,544)", tells the model to read the remaining parts before deciding and not to call another
+  tool for the same data, and ends with the exact call for the next part,
+  `{"name":"reiner__result_part","arguments":{"id":"r1","part":2}}`. Reiner keeps the last 10 long results
+  for the session; fetching a part calls no server. **Why:** a bare "[cut: 37544 more characters. Ask for a
+  smaller part.]" read as a dead end, and Copilot went to another MCP server instead.
+
+  **Or uploaded whole.** Before splitting, when the harness takes uploads now (`ProjectExchange.uploads`:
+  Copilot unless files go quoted in the messages), Reiner asks: "<tool>'s result is 57,544 characters,
+  more than one answer carries (20,000). Upload it to Copilot as <tool>-result.txt instead of sending it
+  in 3 parts? (y/N · a always)". A yes saves the whole result under `.reiner/mcp/results/` and sends it as
+  that file, with an answer that says it is complete; `a` does the same for that tool's long results for
+  the rest of the session without asking; no gets the parts (`mcp/src/plugin/upload.ts`). **Why:** with
+  parts, Copilot struggled to put a Confluence page back together and tried to download it from
+  Confluence instead; a file in its sandbox reads whole.
+
+  The answer says where the result is and what it holds, not just that a file is attached: "The result
+  of <tool> (57,544 characters, complete) is not in this message: it is in the file <tool>-result.txt,
+  uploaded with this message. Open that uploaded file with your code or file tools and read it there."
+  Then what the file holds (`mcp/src/plugin/describe.ts`): JSON with its top-level keys and the path of
+  its longest text, whether that reads as Markdown or HTML ("The main text is the string at
+  data.body.value (55,210 characters, Markdown)"), or plain text with its line count. Last, what not to
+  do: it is not a project file, so no `share_files` or `list_files`, and no new download from its source.
+  **Why:** told only that the result was "attached", Copilot went for `share_files` and talked of
+  downloading from SharePoint; once told the file's name it found it in its sandbox and parsed the JSON. An image (a
   Figma screenshot) is saved and goes with the answer message as an attachment; a harness that cannot
   upload gets a line saying it was left out. Several images can pass the harness's limit on files per
   message; the answer then goes in parts ([messages in parts](#messages-in-parts)). A tool error (`isError`) goes back as `error: …`, so the
@@ -157,11 +182,66 @@ like any other tool, in the same function-call shape, under the name `<server>__
   needed for a while need not run.
 - **Asking.** A read-only tool (`readOnlyHint`) is asked about the first time it is used in a session,
   unless the server's `allow` names it. A tool that may change things is asked about every time, whatever
-  `allow` says. The question names the server, the tool and its arguments (`mcp/src/plugin/tools.ts`).
+  `allow` says. The question names the server, the tool and its arguments (`mcp/src/plugin/tools.ts`), up
+  to 2,000 characters of them, and says how many more there are. `/mcp reload` forgets what was agreed
+  to: a server of the same name may now be another command.
+- **What a server may name.** A tool or argument name goes into the prompt, so only plain ones are taken
+  (letters, digits, `_`, `-`, `.`, 64 characters at most); others are left out and counted in `/mcp`. A
+  tool list is read for 50 pages at most.
+- **A broken `mcp` block** in the config is reported once and no MCP tool is offered until it is mended;
+  the chat goes on without them.
 
 **Why this is not reverse-engineering.** The motto is about the harness: Copilot is still
 only driven through its page. An MCP server is a tool the user chose to run, like `grep`, and MCP is the
 way it is meant to be called. Nothing is taken from the browser.
+
+## Downloading files
+
+Built. `reiner__download` (`packages/download`, a plugin bundled with Reiner) saves a file from a URL into
+the project folder, the one that holds `.reiner`: an article an MCP server exported as Word, a generated
+report. It is not tied to any one service. The model gives `url` (http or https), `path` (relative to the
+project) and, optionally, `headers`.
+
+- **Where it may land:** the same rules as a model's change (`safeTarget`): inside the project, never
+  `.git/` or `.reiner/`, no `..`, no links. A refused path is answered at once, without asking.
+- **The user says yes first**, every time: the question shows the whole URL with its query, each header
+  with its value (a long value is cut at 80 characters, with its length; a sign-in header such as
+  `Authorization` or `Cookie` shows only its first 12) and where the file goes. **Why:** a URL or a header
+  the model chose can carry project data out, and a download writes into the project, so the user sees
+  everything that leaves the machine.
+- **A file already there** is replaced only once the download is complete; the old one goes to the recycle
+  bin. A failed download leaves nothing new behind. A `path` that is an existing folder is refused.
+- **Redirects** are followed only within the same origin (scheme, host and port), five at most. One that
+  leads elsewhere is not followed: the answer gives the new URL, and the model asks again, so the user is
+  asked about that site too. **Why:** the yes was for one site, and a redirect could otherwise end on an
+  address inside the user's network.
+- Limits: 200 MB and 2 minutes. The answer says what was saved, its size and type.
+- **A failure says why** (`download/src/errors.ts`). Node reports a network failure only as "fetch
+  failed"; the answer gives its cause instead, in words and with its code: the host name not found
+  (`ENOTFOUND`, often a site on an internal network), refused, timed out, a certificate not trusted on this
+  machine (a company proxy). A server that refuses gives its status with what it means (401 asks for a
+  sign-in, naming `WWW-Authenticate`; 404 may be an expired link), its content type and the first 1,500
+  characters of its body, HTML without tags, which usually says why. **Why:** "Not downloaded: fetch
+  failed" left the model nothing to act on.
+- **Headers are passed as the model gives them.** The model has no sign-in of its own, so a link that needs
+  the user's account (an export URL behind an Atlassian sign-in) only works when the service returned it
+  signed, or with a header the model was given. Reiner never takes a token from an MCP server or the
+  browser to add one ([the motto](../../../AGENTS.md#motto-we-puppet-harnesses)).
+
+The plugin names the tool in the tools line once per chat, as the MCP plugin does ([plugins](plugins.md#the-contract)).
+
+## Turning tools off
+
+Built. `/tools` lists every tool the model may call: Reiner's own (`share_files`, `share_project`, `glob`,
+`grep`, `run_task`) and each plugin's (MCP servers' tools, `reiner__download`, `voice__speak` while voice
+mode is on), to tick. What is unticked is saved in the project's config as `tools.off` and takes effect
+from the next reply. A call to a turned-off tool is not run: it goes back to the model as an error, "grep
+is turned off by the user (/tools). Do without it, or ask the user to turn it on." (`cli/src/tui/tools-off.ts`).
+Plugins leave turned-off tools out of their tools lines (`toolsOff` in core), and Reiner's own answers
+never point at a turned-off tool: a large project's list says to use `list_files` pages only when
+`list_files` is on, and suggests `glob` only when `glob` is on (`HarnessContext.toolsOff`). Reiner's own tools are still
+described in the custom instructions; the refusal covers them. `/mcp tools` stays the way to turn MCP
+servers off, so they are not started at all.
 
 ## Result format (built)
 
@@ -231,6 +311,8 @@ before its files arrive tends to answer at once, without them.
 | --- | --- | --- | --- | --- |
 | `share_files` | `paths` or `all`, `reason` | uploads files the chat has seen | none needed | built |
 | `share_project` | `reason` | uploads a full pack | y/N each time | built |
+| `list_files` | `page` | none | none needed | built |
+| `list_folders` | `path`, `depth` | none | none needed | built |
 | `glob` | `pattern` | none | none needed | built |
 | `run_task` | `name` | runs one of the project's own commands | y/N the first time each session | built |
 | `grep` | `pattern`, `glob`, `ignoreCase` | none | none needed | built |
@@ -240,6 +322,18 @@ before its files arrive tends to answer at once, without them.
 | `edit_file` | `path`, `old`, `new` | writes | ask | proposed |
 | `run_command` | `command`, `cwd`, `timeout` | anything | ask | proposed, and not planned next: `run_task` covers tests and linting without letting the model choose a command |
 | `fetch_url` | `url` | network | ask | proposed |
+
+`list_files` names every file the share rules allow, the same list the `messages` mode's `/pack` sends; the
+search settings do not narrow it. Up to 400 files come in one answer. A larger project is never listed cut
+short: without `page`, the answer says how many files and pages there are and gives the call for page 1;
+each page says which it is (`page 2 of 42, files 401–800 of 16,943`) and gives the call for the next
+(`core/src/transfer/share.ts`, `projectFileList`).
+
+`list_folders` names the folders below `path` (the project root by default), `depth` levels down (1 by
+default, at most 10), each with how many files it holds, and how many files the start folder holds itself
+(`core/src/tools/folders.ts`). The folders come from the files the share rules allow, so a folder git
+ignores is never named. A start folder outside the project (absolute, or with `..`) is refused; more than
+400 folders asks for a smaller depth or a deeper start.
 
 `glob` and `grep` search only the files the share rules allow, adjusted per harness by `include` and
 `exclude` in `.reiner/config.jsonc` ([project-config.md](project-config.md#search-include-and-exclude)).

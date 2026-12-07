@@ -23,6 +23,7 @@ import { hintSent, runTaskForModel, taskHint } from './checks.ts';
 import { type CommandApi, offerChanges } from './commands.ts';
 import { type PluginTools, pluginLines, pluginLinesSent, pluginTools } from './plugin-host.ts';
 import { sendRound } from './send.ts';
+import { withoutOff } from './tools-off.ts';
 
 export interface ChatDeps {
   api: CommandApi;
@@ -122,7 +123,8 @@ export async function runChat(d: ChatDeps, start: ChatStart): Promise<void> {
         pluginLinesSent(api, chatId);
       }
       const plugins = await pluginTools(api);
-      const tools = extractToolCalls(reply.markdown, plugins.names);
+      // Calls to tools the user turned off (/tools) are answered with an error, not run.
+      const tools = withoutOff(extractToolCalls(reply.markdown, plugins.names), api.session.config.tools.off);
       // Calls that need no answer (voice's speak) run here, and the reply counts as one with no calls.
       if ((await runQuietCalls(d, tools, plugins)) || !hasToolCalls(tools)) {
         const found = exchange ? await exchange.collect(reply, d.setBusy) : replyDiffs(reply);

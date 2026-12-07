@@ -16,6 +16,7 @@ await run(
   },
   async () => {
     const { mcpPlugin } = await import('@co-reiner/mcp');
-    return [mcpPlugin];
+    const { downloadPlugin } = await import('@co-reiner/download');
+    return [mcpPlugin, downloadPlugin];
   },
 );

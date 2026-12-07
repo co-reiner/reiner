@@ -151,6 +151,7 @@ points of a chat turn:
 | `collect(reply)` | after a reply with no tool call | Returns change sets and notes; nothing is applied |
 | `runTools(calls, chatId, { confirm })` | after a reply that is a tool call | Returns the message that answers the calls, and lines for the user |
 | `applied()` | after the user applied changes | Lets the exchange move on (the pack exchange: the next patch number) |
+| `uploads()` | before a plugin offers a file (`PluginHost.canAttach`) | Whether files can go with the next message as uploads now (the pack exchange: unless they go quoted in text) |
 
 The host shows the change sets, asks y/N and applies them through core (`applyChangeSet`), so the safety
 rules do not depend on the harness. A harness with no `exchange` gets its prompts as typed; a diff the

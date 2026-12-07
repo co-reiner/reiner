@@ -42,6 +42,7 @@
   },
   "dependencies": {
     "@co-reiner/cli": "workspace:^",
+    "@co-reiner/download": "workspace:^",
     "@co-reiner/harness-gs": "workspace:^",
     "@co-reiner/harness-ms": "workspace:^",
     "@co-reiner/mcp": "workspace:^"

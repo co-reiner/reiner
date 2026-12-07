@@ -7,6 +7,7 @@ import type { PluginContext, PluginHost, ToolAnswer } from '@co-reiner/core';
 import { describe, expect, it } from 'vitest';
 import type { McpConfig } from '../src/config.ts';
 import type { McpHub, McpTool } from '../src/hub.ts';
+import { keptResults } from '../src/plugin/parts.ts';
 import type { McpSession } from '../src/plugin/session.ts';
 import { callTool, promptLine, toolNames } from '../src/plugin/tools.ts';
 
@@ -48,19 +49,27 @@ function fakeHub(calls: string[]): McpHub {
 }
 
 /** The plugin's session over the fake hub, and a host that answers y/N from `answers`. */
-function setup(answers: boolean[], toolDetail: 'names' | 'arguments' = 'names', off: string[] = []) {
+function setup(
+  answers: boolean[],
+  toolDetail: 'names' | 'arguments' = 'names',
+  off: string[] = [],
+  /** Tools turned off with /tools (`tools.off`). */
+  toolsOff: string[] = [],
+) {
   const calls: string[] = [];
   const asked: string[] = [];
   const printed: string[] = [];
   const hub = fakeHub(calls);
   const config = { toolDetail, servers: { figma: { enabled: true, off } } } as unknown as McpConfig;
   const s = {
-    ctx: {} as PluginContext,
+    ctx: { readConfig: async () => ({ tools: { off: toolsOff } }) } as unknown as PluginContext,
+    results: keptResults(),
     config: async () => config,
     hub: async () => hub,
     started: () => hub,
     told: new Set<string>(),
     approved: new Set<string>(),
+    invalid: {},
   } as unknown as McpSession;
   const host: PluginHost = {
     harnessName: 'Copilot',
@@ -96,6 +105,13 @@ describe('MCP tools offered to the model', () => {
     expect(calls).toEqual([]);
   });
 
+  it('leaves a tool turned off with /tools out of the line, and still knows its name', async () => {
+    const { s, host } = setup([], 'names', [], ['figma__add_map']);
+    expect(await promptLine(s, 'c', host)).toContain('figma__get_metadata, figma__get_screenshot.');
+    // Still read as a call, so the host can tell the model it is turned off.
+    expect(await toolNames(s, host)).toContain('figma__add_map');
+  });
+
   it('names the arguments too when the config asks for them', async () => {
     const { s, host } = setup([], 'arguments');
     expect(await promptLine(s, 'c', host)).toContain('figma__get_metadata(nodeId, clientLanguages?)');
@@ -114,6 +130,34 @@ describe('MCP tools offered to the model', () => {
     expect(calls).toEqual([]);
     const missing = await callTool(s, 'reiner__describe_tool', { name: 'nope' }, host);
     expect(missing.lines[0]).toMatch(/^There is no tool named "nope"\. Available: figma__get_metadata/);
+  });
+});
+
+describe('MCP tool lookups and calls', () => {
+  it('bounds the allowed values and the arguments a lookup lists', async () => {
+    const { s, host } = setup([]);
+    const hub = await s.hub(host);
+    const big = hub?.tool('figma__add_map');
+    if (!big) throw new Error('no tool');
+    big.args = Array.from({ length: 60 }, (_, i) => `a${i}`);
+    big.properties = {
+      a0: { type: 'string', enum: Array.from({ length: 25 }, (_, i) => `v${i}`.padEnd(100, 'x')) },
+    };
+    const lines = (await callTool(s, 'reiner__describe_tool', { name: 'figma__add_map' }, host)).lines;
+    expect(lines).toHaveLength(2 + 50 + 1);
+    expect(lines.at(-1)).toBe('… and 10 more arguments.');
+    expect(lines[2]).toMatch(/^- a0: string \(one of "v0x{57}…, .*, and 5 more\)$/);
+    expect(lines[2]?.length).toBeLessThan(1500);
+  });
+
+  it('shows long arguments in the question, and says how many characters it leaves out', async () => {
+    const { s, host, asked } = setup([true, true]);
+    await callTool(s, 'figma__add_map', { text: 'x'.repeat(1500) }, host);
+    expect(asked[0]).toContain(`with {"text":"${'x'.repeat(1500)}"}. It may change`);
+    await callTool(s, 'figma__add_map', { text: 'y'.repeat(5000) }, host);
+    expect(asked[1]).toContain(
+      `with {"text":"${'y'.repeat(1991)}… (3,011 more characters are not shown). It may`,
+    );
   });
 
   it('runs an allowed read-only tool without asking', async () => {

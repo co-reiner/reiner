@@ -26,9 +26,10 @@ import { runTools } from './exchange/tools.ts';
 export function createPackExchange(host: PackHost) {
   const ctx: TransferContext = { host };
   const settings = settingsMethods(ctx);
+  const prompt = promptMethods(ctx);
   const exchange = {
     ...settings,
-    ...promptMethods(ctx),
+    ...prompt,
     runTools: (parsed: ParsedTools, chatId: string | undefined, opts: ToolRunOptions = {}) =>
       runTools(ctx, parsed, chatId, opts),
     collect: (reply: ChatReply, onStatus?: StatusListener) => collect(ctx, reply, onStatus),
@@ -36,6 +37,8 @@ export function createPackExchange(host: PackHost) {
       recollect(ctx, onStatus, latest),
     /** After the user applied changes: the next patch gets a new number. */
     applied: () => settings.advance(),
+    /** Files go up as uploads unless they are quoted in the messages (`/transfer out text`). */
+    uploads: async () => !(await prompt.sendsText()),
   };
   // Checked here, so a change to the host's contract shows up in this package and not in each harness.
   return exchange satisfies ProjectExchange;

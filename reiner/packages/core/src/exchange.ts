@@ -59,4 +59,9 @@ export interface ProjectExchange {
   ): Promise<{ prepared: PreparedPrompt; summary: string[] }>;
   /** The user applied changes from a reply. */
   applied(): Promise<void>;
+  /**
+   * True when files can go with the next message as uploads (a tool answer's attachments): false while
+   * the exchange quotes files in text instead. Absent: no uploads.
+   */
+  uploads?(): Promise<boolean>;
 }

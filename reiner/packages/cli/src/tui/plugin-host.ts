@@ -13,6 +13,9 @@ export function pluginHost(api: ChecksApi): PluginHost {
     print: api.print,
     busy: api.busy,
     confirm: api.confirm,
+    ...(api.confirmAlways ? { confirmAlways: api.confirmAlways } : {}),
+    // Files go with a tool answer only when the harness's exchange takes uploads now.
+    canAttach: async () => (await api.session.module?.exchange?.uploads?.()) ?? false,
   };
 }
 

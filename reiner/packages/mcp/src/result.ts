@@ -1,13 +1,13 @@
 /**
- * @file An MCP tool result as Reiner's answer to the model: its text, capped, and its images saved as files
- * that go with the answer message.
+ * @file An MCP tool result as Reiner's answer to the model: its text, and its images saved as files that go
+ * with the answer message. A long text goes in parts (`plugin/parts.ts`).
  * @see {@link ../../../docs/architecture/tool-protocol.md#external-tools-mcp | Tool protocol: external tools (MCP)}
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ToolAnswer } from '@co-reiner/core';
 
-/** The most text one answer carries; past it the model is told how much was left out. */
+/** The most text one answer carries; a longer result goes in parts of this size (`plugin/parts.ts`). */
 export const MAX_OUTPUT = 20_000;
 
 /** One content part of a tool result, read loosely: a server may send parts this version does not know. */
@@ -66,13 +66,6 @@ function text(part: Part): string | undefined {
   return undefined;
 }
 
-/** Cut text to `MAX_OUTPUT` characters, saying how much was left out. */
-export function capped(output: string): string {
-  if (output.length <= MAX_OUTPUT) return output;
-  const left = output.length - MAX_OUTPUT;
-  return `${output.slice(0, MAX_OUTPUT)}\n[cut: ${left} more characters. Ask for a smaller part.]`;
-}
-
 /** Reiner's answer for one tool result. */
 export async function toAnswer(result: RawResult, ctx: AnswerContext): Promise<ToolAnswer> {
   const parts = (Array.isArray(result.content) ? result.content : []) as Part[];
@@ -86,7 +79,7 @@ export async function toAnswer(result: RawResult, ctx: AnswerContext): Promise<T
     lines.push(JSON.stringify(result.structuredContent));
   if (lines.length === 0) lines.push('(no output)');
   const failed = result.isError === true;
-  const output = capped(`${failed ? 'error: ' : ''}${lines.join('\n')}`);
+  const output = `${failed ? 'error: ' : ''}${lines.join('\n')}`;
   const images = files.length ? `, ${files.length} image${files.length === 1 ? '' : 's'}` : '';
   return {
     lines: [output],

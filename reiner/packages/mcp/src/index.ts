@@ -9,4 +9,4 @@ export { createMcpHub, type McpHub, type McpHubOptions, type McpServerStatus, ty
 export { mcpPlugin, startMcpSession } from './plugin/plugin.ts';
 export type { McpSession, McpSessionOptions } from './plugin/session.ts';
 export { DESCRIBE_TOOL } from './plugin/tools.ts';
-export { capped, MAX_OUTPUT, toAnswer } from './result.ts';
+export { MAX_OUTPUT, toAnswer } from './result.ts';

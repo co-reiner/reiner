@@ -129,6 +129,7 @@ export function createGsExchange(host: ExchangeHost): GsExchange {
     collect: (reply) => collect(ctx, reply),
     runTools: (calls, _chatId, opts = {}) => answerCalls(ctx, calls, opts),
     async applied() {},
+    uploads: async () => (await readMode(ctx)) === 'upload',
 
     mode: () => readMode(ctx),
     setMode: (mode) => writeState(ctx.stateDir, 'exchange', { mode }),

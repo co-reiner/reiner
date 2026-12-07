@@ -67,7 +67,9 @@ tools you can call the same way: …"). A tool named only in prose is not seen a
 `voice__speak`, described only in its instructions, was reported by Copilot as not enabled until voice
 added a tools line of its own.
 
-`PluginHost` gives a plugin the harness's name, `print`, `busy` and `confirm`; a plugin's command gets
+`PluginHost` gives a plugin the harness's name, `print`, `busy` and `confirm`, and in the TUI
+`confirmAlways` (y, n or `a` for always, which the plugin remembers for the session) and `canAttach`
+(whether a tool answer's files can go to the model now, as uploads); a plugin's command gets
 `choose` too, a tick list that can be a tree and can be cancelled. A plugin starts nothing until a method
 needs it.
 
