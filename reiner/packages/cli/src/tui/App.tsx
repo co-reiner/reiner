@@ -8,12 +8,14 @@ import { useEffect, useState } from 'react';
 import type { Session } from '../session.ts';
 import { type Question, runSlashCommand } from './command-api.ts';
 import { HarnessPicker } from './HarnessPicker.tsx';
+import { PluginOverlay } from './PluginOverlay.tsx';
 import { AnswerArea, PromptArea, QuestionBox } from './PromptArea.tsx';
 import { buildSuggestions } from './suggestions.ts';
 import { Transcript, useTranscript } from './Transcript.tsx';
 import { useAppKeys } from './useAppKeys.ts';
 import { useCommands } from './useCommands.ts';
 import { useHarness } from './useHarness.ts';
+import { useLivePlugins } from './useLivePlugins.ts';
 import { usePromptState } from './usePromptState.ts';
 
 export interface AppProps {
@@ -42,7 +44,7 @@ export function App({ session, autoStart = true }: AppProps) {
     if (autoStart && !choosing && session.module) void harness.start();
   }, [choosing]);
 
-  const { api, cancel, chat } = useCommands({
+  const { api, cancel, chat, running, turns } = useCommands({
     session,
     harness,
     print,
@@ -52,6 +54,7 @@ export function App({ session, autoStart = true }: AppProps) {
     exit,
     setStreaming,
   });
+  const live = useLivePlugins({ session, api, chat, running, turns, busy, question, choosing });
 
   const submit = async (raw: string) => {
     const text = raw.trim();
@@ -80,6 +83,7 @@ export function App({ session, autoStart = true }: AppProps) {
     prompt,
     setBusy,
     setQuestion,
+    escapePlugins: live.escape,
   });
 
   const pick = async (id: string) => {
@@ -91,6 +95,7 @@ export function App({ session, autoStart = true }: AppProps) {
   return (
     <Box flexDirection="column">
       <Transcript {...{ session, entries, staticKey, streaming, liveReplyLines }} />
+      <PluginOverlay session={session} />
       {question ? <QuestionBox question={question} /> : null}
       {choosing ? (
         <HarnessPicker harnesses={session.available} onPick={pick} />

@@ -14,6 +14,7 @@ import { harnessCommand } from './commands/harness.ts';
 import { helpCommand } from './commands/help.ts';
 import { fromHarness } from './commands/host.ts';
 import { fromPlugin } from './commands/plugin.ts';
+import { pluginCommand } from './commands/plugins.ts';
 import { roundsCommand } from './commands/rounds.ts';
 import { statusCommand } from './commands/status.ts';
 import type { SlashCommand } from './commands/types.ts';
@@ -32,6 +33,7 @@ export const GLOBAL_COMMANDS: SlashCommand[] = [
   browserCommand,
   continueCommand,
   roundsCommand,
+  pluginCommand,
   clearCommand,
   exitCommand,
 ];

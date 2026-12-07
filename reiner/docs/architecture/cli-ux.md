@@ -86,6 +86,8 @@ reserved: a harness command with one of these names is dropped.
 | `/mcp [tools \| reload \| detail [names\|arguments]]` | The MCP plugin's command, listed only when the plugin is handed in ([plugins](plugins.md)). The MCP servers, their state and tools; `tools` ticks which servers and tools are offered to the model (a tree, saved in the project's config); `reload` restarts them from the config; `detail` shows or sets what the prompt line says about each tool ([tool protocol](tool-protocol.md#external-tools-mcp)) |
 | `/continue` | Handle the open chat's last reply again, read back from the page: answer its tool calls and carry on, or offer its changes. For a reply that was not handled (after a restart, or a turn that stopped). Needs a harness with chat history |
 | `/rounds [n]` | Show or set how many tool rounds in a row may follow one prompt (`toolRounds`, 1 to 50, default 5); saved in the project's config |
+| `/plugin [list \| add <name> \| off <name> \| on <name>]` | List the plugins, or add one on demand (`/plugin add voice`); also `reiner plugin …` from the shell ([adding a plugin](plugins.md#adding-a-plugin)) |
+| `/voice …` | The voice plugin's command, listed only once the plugin is added ([voice mode](../../packages/voice/docs/voice.md#commands)) |
 | `/clear` | Clear the screen (built) |
 | `/exit` | Quit and close the browser (built) |
 
@@ -159,6 +161,8 @@ handed to the harness command and ignored.
 - `Esc` during a turn stops it wherever it is (built): before the prompt is sent it cancels the turn, and
   the TUI says what was left behind (e.g. a file already uploaded); while a reply is being written it
   calls the harness's `stopGenerating`
+- `Esc` with nothing under way goes to the plugins (built): voice mode stops speaking
+  ([live plugins](plugins.md#live-plugins))
 - `Esc` while a slash command runs asks it to stop (built): the command gets a signal
   (`CommandHost.signal`) and a module call that takes it stops at its next safe step, saying what was and
   was not done. Copilot's `/instructions` does; a command that does not take it runs to the end

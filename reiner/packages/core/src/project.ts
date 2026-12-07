@@ -24,8 +24,9 @@ export interface ProjectPaths {
 /**
  * The project root is the nearest folder (from `start` upwards) that already has a `.reiner/` folder.
  * If none does, `start` itself becomes the project root. The home folder's `.reiner/` holds the global
- * config, so it does not make the home folder the project of everything below it: the home folder is only
- * a project root when Reiner is started in it.
+ * config (and added plugins), so it does not make the home folder the project of everything below it: the
+ * home folder is only a project root when Reiner is started in it, and the search stops there, since
+ * nothing above the home folder is a project of the user's.
  */
 export function findProjectRoot(start: string = process.cwd(), home: string = os.homedir()): string {
   const first = path.resolve(start);
@@ -34,6 +35,7 @@ export function findProjectRoot(start: string = process.cwd(), home: string = os
   for (;;) {
     if (dir !== homeDir && existsSync(path.join(dir, REINER_DIR))) return dir;
     const parent = path.dirname(dir);
+    if (dir === homeDir) return first;
     if (parent === dir) return first;
     dir = parent;
   }

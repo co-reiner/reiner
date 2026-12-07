@@ -34,6 +34,8 @@ export interface PluginTools {
   names: string[];
   /** Pass a call to the plugin that owns the tool. */
   call(name: string, args: Record<string, unknown>): Promise<ToolAnswer>;
+  /** True when the owning plugin says a call to this tool needs no answer message. */
+  quiet(name: string): boolean;
 }
 
 /** The plugins' tools for this turn; the first plugin to name a tool owns it. */
@@ -50,5 +52,6 @@ export async function pluginTools(api: ChecksApi): Promise<PluginTools> {
       if (!owner) return { lines: [`${name} is not available.`], summary: `${name}: not available.` };
       return owner.session.call(name, args, host);
     },
+    quiet: (name) => owners.get(name)?.session.quiet?.(name) === true,
   };
 }
