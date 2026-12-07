@@ -96,6 +96,7 @@ an edit counts without restarting:
 | Key | Default | Effect |
 | --- | --- | --- |
 | `include`, `exclude` | `[]` | Search patterns for the `glob` and `grep` tools (next section). |
+| `packMaxFiles`, `packMaxMB` | `4000`, `100` | The most files, and megabytes of files before compression, `share_project` packs; over either it is refused and the model is pointed at `list_folders` and `list_files` ([pack tools](../../packages/exchange-packs/docs/packs.md#pack-tools)). |
 | `staleMinutes` | `10` | Minutes a chat may be idle before its next prompt carries a full pack again, in case the harness's sandbox dropped its files ([keeping the project current](../../packages/exchange-packs/docs/packs.md#keeping-the-project-current)). |
 
 ## Tasks

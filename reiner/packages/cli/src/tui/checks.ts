@@ -130,9 +130,11 @@ export async function checksAfterApply(api: ChecksApi, changed: string[]): Promi
 /**
  * A line that tells the model which tasks it may ask for, added to a prompt once per chat. It travels in
  * the prompt, not in the saved instructions, so adding or renaming a task needs no `/instructions sync`.
+ * Nothing while `run_task` is turned off (`/tools`): a call to it would only be refused.
  */
 export async function taskHint(api: ChecksApi, chatId: string | undefined): Promise<string> {
   if (chatId && api.checks.told.has(chatId)) return '';
+  if (api.session.config.tools.off.includes('run_task')) return '';
   const names = Object.keys(await api.session.tasks());
   const first = names[0];
   if (!first) return '';

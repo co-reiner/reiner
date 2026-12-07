@@ -1,6 +1,6 @@
 # Harness modules
 
-Status: **Proposed** (2026-11-07)
+Status: **Proposed**
 
 A module adapts one browser harness to Reiner. Core talks to every module through the same contract.
 This doc describes that contract and every point where a harness plugs in. What one harness does with
@@ -41,6 +41,8 @@ interface HarnessModule {
   renameChat?(title, { id? }): Promise<ChatInfo>;  deleteChat?(id): Promise<void>;  // refuses "(Keep)" chats
   // Optional: how the project reaches the model and comes back; see "File exchange" below.
   exchange?: ProjectExchange;
+  // Optional: true when the harness takes no plugin tools (no plugin line in a prompt, no plugin tool read).
+  noPluginTools?: boolean;
   // Optional: what the module remembers between runs, for the status line and suggestions.
   remembered?: { signIn?(); models?(); modelPreference?(); chats?() };
   customInstructions?: { read(): Promise<string>; write(text): Promise<void> };
@@ -58,7 +60,7 @@ folder (`.reiner/modules/<id>/`), log folder, browser options and its settings: 
 `harnesses` object, plus `readSettings()` for the same entry read fresh, so an edit to a setting that is
 read at the time of use counts without a restart.
 
-**The module's state is its own (2026-11-11).** What a module keeps in its state folder, and under which
+**The module's state is its own.** What a module keeps in its state folder, and under which
 names, is its business. The host never reads those files: it asks `remembered` for the last sign-in
 state, the model list, the chosen model and the recent chats. Before, the CLI read the module's files by
 name (`signin`, `models`, `model`, `recent-chats`), a contract nobody had written down. The one note the
@@ -78,6 +80,7 @@ TUI then skips reopening the last chat on start.
 | Chats | `newChat`, `listChats`, `openChat`, `currentChat`, `readHistory`, `renameChat`, `deleteChat` | Without `openChat` and `currentChat`, no last-chat reopen on start |
 | File exchange | `exchange` | The hook the host calls; see [File exchange](#file-exchange). Without it, prompts go as typed and only a diff written in a reply is offered |
 | Files per message | `maxAttachments` | The most files the page takes with one message (Copilot: 3). The host sends a message with more in parts ([tool protocol: messages in parts](tool-protocol.md#messages-in-parts)). Absent: no limit. |
+| No plugin tools | `noPluginTools` | True for a harness whose prompts must not carry what plugins write (Google AI Mode: nothing it sends names Reiner, and plugin lines and tool names do). The host then adds no plugin line to a prompt, reads no call to a plugin's tool from a reply, and leaves the plugins' tools out of `/tools` and their badges out of the status line. Plugin commands stay. Absent: plugins' tools are offered |
 | Memory | `remembered` | Last sign-in state, model list, chosen model, recent chats, for the status line and suggestions |
 | Instructions | `customInstructions` | Without it, the sections can only travel in prompts |
 | Commands | `commands` | Without it, only the global commands |
@@ -101,7 +104,7 @@ Example: Copilot's `url`, `createdFolder` and `oneDriveUrl`
 
 ## Harness commands
 
-Built (2026-11-09). Why: all commands used to live in the CLI, so every new harness meant more
+Built. Why: all commands used to live in the CLI, so every new harness meant more
 harness-specific CLI code that Reiner Agent could not reuse. Now a new harness brings its commands, the CLI
 does not change, and another host runs the same commands through its own `CommandHost`. Every slash
 command that depends on

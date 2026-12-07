@@ -5,7 +5,7 @@
  * @see {@link ../../../../../docs/architecture/tool-protocol.md#turning-tools-off | Tool protocol: turning tools off}
  */
 import { BUILTIN_TOOLS, type PickOption, setConfigValue } from '@co-reiner/core';
-import { pluginHost } from '../plugin-host.ts';
+import { pluginHost, toolPlugins } from '../plugin-host.ts';
 import type { SlashCommand } from './types.ts';
 
 interface Listed {
@@ -29,7 +29,8 @@ async function listTools(api: Parameters<SlashCommand['run']>[0], off: string[])
   group('Reiner', BUILTIN_TOOLS);
   const host = pluginHost(api);
   const seen = new Set<string>(BUILTIN_TOOLS.map((t) => t.name));
-  for (const p of api.session.plugins) {
+  // None for a harness that takes no plugin tools: they are not offered to its model.
+  for (const p of toolPlugins(api.session)) {
     const names = (await p.session.toolNames(host)).filter((n) => !seen.has(n));
     for (const n of names) seen.add(n);
     group(
@@ -51,9 +52,12 @@ export const toolsCommand: SlashCommand = {
     'Tick the tools the model may call (Reiner’s own and the plugins’); unticked ones are turned off',
   async run(api) {
     const off = api.session.config.tools.off;
+    const module = api.session.module;
     api.print({
       kind: 'info',
-      text: 'Listing the tools (this starts the MCP servers if they are not running)…',
+      text: module?.noPluginTools
+        ? `${module.displayName} takes no plugin tools (download, MCP): listing Reiner's own only.`
+        : 'Listing the tools (this starts the MCP servers if they are not running)…',
     });
     const listed = await listTools(api, off);
     const ticked = listed.names.flatMap((n, i) => (n && !off.includes(n) ? [i] : []));

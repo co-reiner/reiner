@@ -16,7 +16,20 @@ export interface PreparedPrompt {
   notes?: string[];
 }
 
+/** The user stopped the turn (Esc) while a tool was working: nothing goes to the model. */
+export class Stopped extends Error {
+  constructor() {
+    super('Stopped by the user: nothing was sent.');
+    this.name = 'Stopped';
+  }
+}
+
 export interface ToolRunOptions {
+  /**
+   * True once the user has asked to stop the turn (Esc). Long work, such as packing, checks it between files
+   * and throws `Stopped`, so Esc does not wait for it to finish.
+   */
+  stopped?: () => boolean;
   /** Asks the user y/N. Without it, tools that widen what the chat sees are refused. */
   confirm?: (question: string) => Promise<boolean>;
   onStatus?: StatusListener;

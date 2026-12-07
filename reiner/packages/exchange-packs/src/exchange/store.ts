@@ -34,12 +34,28 @@ export interface PackHost {
   settings(): Promise<Record<string, unknown>>;
   /** The reply modes the harness offers and whether its packs may carry the search index. */
   support: TransferSupport;
+  /** Tools turned off (`tools.off`): what the model is told never names one. */
+  toolsOff?(): Promise<string[]>;
 }
+
+/** The tools turned off, or none when the harness does not say. */
+export const toolsOff = async (ctx: TransferContext): Promise<string[]> =>
+  (await ctx.host.toolsOff?.()) ?? [];
+
+/** How project files go to the model: in uploaded packs, or quoted in the messages. */
+export type Outbound = 'upload' | 'text';
 
 /** The exchange's settings and what each chat has, kept per project and harness in `transfer.json`. */
 export interface TransferState {
-  /** The id of the current reply mode. */
+  /**
+   * The id of the current mode, which sets both directions (`messages`: files quoted, changes as a diff).
+   * `outbound` and `inbound`, when set, override one direction each.
+   */
   mode: string;
+  /** How files go out, overriding what `mode` implies (`/transfer out`). */
+  outbound?: Outbound;
+  /** The reply mode changes come back in, overriding `mode`'s (`/transfer in`): one with no outbound of its own. */
+  inbound?: string;
   /** Add the SQLite search index to packs. */
   index: boolean;
   /** Next patch number. */
@@ -96,7 +112,13 @@ export interface TransferContext {
   pendingText?: ProjectList | undefined;
   /** The last reply, for /apply. */
   lastReply?: ChatReply | undefined;
+  /** While a tool run is under way: true once the user stopped the turn (Esc), for packing to check. */
+  stopped?: (() => boolean) | undefined;
 }
+
+/** The stop check for a pack made now, when a tool run has one. */
+export const stopCheck = (ctx: TransferContext): { stopped?: () => boolean } =>
+  ctx.stopped ? { stopped: ctx.stopped } : {};
 
 export const pad3 = (n: number) => String(n).padStart(3, '0');
 
@@ -105,19 +127,49 @@ export const projectName = (ctx: TransferContext) => packBaseName(ctx.host.root)
 export const incomingDir = (ctx: TransferContext) => path.join(ctx.host.reinerDir, 'incoming');
 export const outgoingDir = (ctx: TransferContext) => path.join(ctx.host.reinerDir, 'outgoing');
 
-/** True when the current mode quotes files in messages instead of uploading packs. */
+/** True when files are quoted in messages instead of uploaded in packs. */
 export const sendsText = (ctx: TransferContext, s: TransferState): boolean =>
   currentMode(ctx, s).outbound === 'text';
+
+/** The modes that say only how changes come back (not a both-ways one such as `messages`). */
+export const inboundModes = (ctx: TransferContext): TransferMode[] =>
+  support(ctx).modes.filter((m) => m.outbound !== 'text');
+
+/** A state that sets a direction of its own, apart from its mode. */
+const split = (s: TransferState) => s.outbound !== undefined || s.inbound !== undefined;
+
+/** Each direction as it is in effect: an override where one is set, else what the mode implies. */
+export function directions(
+  ctx: TransferContext,
+  s: TransferState,
+): { outbound: Outbound; inbound: TransferMode } {
+  const base = baseMode(ctx, s);
+  const replies = inboundModes(ctx);
+  // A both-ways mode (`messages`) has its replies as a diff, like `diff`.
+  const implied = replies.some((m) => m.id === base.id) ? base.id : 'diff';
+  const inbound = replies.find((m) => m.id === (s.inbound ?? implied)) ?? replies[0] ?? base;
+  return { outbound: s.outbound ?? base.outbound ?? 'upload', inbound };
+}
 
 /** The most characters of quoted files one message carries. */
 export const textLimit = (ctx: TransferContext): number => support(ctx).textLimit ?? DEFAULT_TEXT_LIMIT;
 
 /** The mode a state names, or the harness's default when that mode is no longer offered. */
-export function currentMode(ctx: TransferContext, s: TransferState): TransferMode {
+function baseMode(ctx: TransferContext, s: TransferState): TransferMode {
   const { modes, defaultMode } = support(ctx);
   const mode = modes.find((m) => m.id === s.mode) ?? modes.find((m) => m.id === defaultMode) ?? modes[0];
   if (!mode) throw new Error(`${ctx.host.displayName} offers no reply mode.`);
   return mode;
+}
+
+/**
+ * The mode in effect: the one the state names, or, when a direction is set on its own, the reply mode
+ * coming back with the files going out as set (its instructions and its way of fetching replies).
+ */
+export function currentMode(ctx: TransferContext, s: TransferState): TransferMode {
+  if (!split(s)) return baseMode(ctx, s);
+  const { outbound, inbound } = directions(ctx, s);
+  return { ...inbound, outbound };
 }
 
 /**
@@ -134,8 +186,12 @@ export async function readTransferState(ctx: TransferContext): Promise<TransferS
   const t = support(ctx);
   const saved = await readState<Partial<TransferState>>(ctx.host.stateDir, 'transfer');
   const mode = saved?.mode && t.modes.some((m) => m.id === saved.mode) ? saved.mode : t.defaultMode;
+  const inbound = t.modes.find((m) => m.id === saved?.inbound && m.outbound !== 'text')?.id;
+  const outbound = saved?.outbound === 'upload' || saved?.outbound === 'text' ? saved.outbound : undefined;
   return {
     mode,
+    ...(outbound ? { outbound } : {}),
+    ...(inbound ? { inbound } : {}),
     index: (saved?.index ?? true) && t.index,
     sequence: saved?.sequence ?? 1,
     briefed: saved?.briefed ?? {},
@@ -155,10 +211,15 @@ export function sectionsFor(ctx: TransferContext, s: TransferState): Instruction
   return buildSections({ mode: currentMode(ctx, s), index: s.index });
 }
 
-/** Mode, index setting and a hash of the section text: any change means the sections must go again. */
+/**
+ * Mode, index setting and a hash of the section text: any change means the sections must go again. A
+ * state with no direction of its own keeps the form it always had, so saved instructions stay current.
+ */
 export function signature(ctx: TransferContext, s: TransferState): string {
   const text = renderSections(sectionsFor(ctx, s));
-  return `${s.mode}|index=${s.index}|${createHash('sha256').update(text).digest('hex').slice(0, 12)}`;
+  const { outbound, inbound } = directions(ctx, s);
+  const mode = split(s) ? `${outbound}+${inbound.id}` : s.mode;
+  return `${mode}|index=${s.index}|${createHash('sha256').update(text).digest('hex').slice(0, 12)}`;
 }
 
 /** What to tell the user about a pack that goes with a message. */

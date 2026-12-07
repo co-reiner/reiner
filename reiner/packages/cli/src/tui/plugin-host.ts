@@ -19,17 +19,31 @@ export function pluginHost(api: ChecksApi): PluginHost {
   };
 }
 
-/** What every plugin adds to the next prompt in this chat, in the order the plugins were handed in. */
-export async function pluginLines(api: ChecksApi, chatId: string | undefined): Promise<string> {
-  const host = pluginHost(api);
-  let lines = '';
-  for (const p of api.session.plugins) lines += await p.session.promptLine(chatId, host);
-  return lines;
+/**
+ * The plugins whose tools the active harness's model may be told of and call: none for a harness that takes
+ * no plugin tools (`HarnessModule.noPluginTools`), so nothing a plugin writes reaches its model.
+ */
+export const toolPlugins = (session: ChecksApi['session']): ChecksApi['session']['plugins'] =>
+  session.module?.noPluginTools ? [] : session.plugins;
+
+/** The plugins' lines for one prompt, and a way to say they went. */
+export interface PluginLines {
+  text: string;
+  /** The prompt went to this chat: tells each plugin whose line was in it, and no other. */
+  sent(chatId: string | undefined): void;
 }
 
-/** The prompt with the plugins' lines went to this chat. */
-export function pluginLinesSent(api: ChecksApi, chatId: string | undefined): void {
-  for (const p of api.session.plugins) p.session.promptSent(chatId);
+/** What every plugin adds to the next prompt in this chat, in the order the plugins were handed in. */
+export async function pluginLines(api: ChecksApi, chatId: string | undefined): Promise<PluginLines> {
+  const host = pluginHost(api);
+  let text = '';
+  const told: ChecksApi['session']['plugins'] = [];
+  for (const p of toolPlugins(api.session)) {
+    const line = await p.session.promptLine(chatId, host);
+    if (line) told.push(p);
+    text += line;
+  }
+  return { text, sent: (id) => told.forEach((p) => void p.session.promptSent(id)) };
 }
 
 export interface PluginTools {
@@ -45,7 +59,7 @@ export interface PluginTools {
 export async function pluginTools(api: ChecksApi): Promise<PluginTools> {
   const host = pluginHost(api);
   const owners = new Map<string, (typeof api.session.plugins)[number]>();
-  for (const p of api.session.plugins) {
+  for (const p of toolPlugins(api.session)) {
     for (const name of await p.session.toolNames(host)) if (!owners.has(name)) owners.set(name, p);
   }
   return {

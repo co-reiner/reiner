@@ -13,7 +13,7 @@ import { AnswerArea, PromptArea, QuestionBox } from './PromptArea.tsx';
 import { buildSuggestions } from './suggestions.ts';
 import { Transcript, useTranscript } from './Transcript.tsx';
 import { useAppKeys } from './useAppKeys.ts';
-import { useCommands } from './useCommands.ts';
+import { STILL_RUNNING, useCommands } from './useCommands.ts';
 import { useHarness } from './useHarness.ts';
 import { useLivePlugins } from './useLivePlugins.ts';
 import { usePromptState } from './usePromptState.ts';
@@ -24,12 +24,18 @@ export interface AppProps {
   autoStart?: boolean;
 }
 
+/**
+ * Room for the live reply: the window minus its header, the "lines above" note, the prompt box, the status
+ * line and some margin. Keeping the live area shorter than the window stops Ink leaving copies.
+ */
+function useLiveReplyLines(): number {
+  const { rows } = useWindowSize();
+  return Math.max(4, (rows || 24) - 12);
+}
+
 export function App({ session, autoStart = true }: AppProps) {
   const { exit } = useApp();
-  const { rows } = useWindowSize();
-  // Room for the live reply: the window minus its header, the "lines above" note, the prompt box, the
-  // status line and some margin. Keeping the live area shorter than the window stops Ink leaving copies.
-  const liveReplyLines = Math.max(4, (rows || 24) - 12);
+  const liveReplyLines = useLiveReplyLines();
   const { entries, staticKey, print, clearScreen } = useTranscript();
   const [busy, setBusy] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
@@ -58,6 +64,8 @@ export function App({ session, autoStart = true }: AppProps) {
 
   const submit = async (raw: string) => {
     const text = raw.trim();
+    // A turn between its steps shows no spinner for a moment: refuse, and keep what was typed.
+    if (text && !busy && running.current) return print({ kind: 'info', text: STILL_RUNNING });
     prompt.changeInput('');
     if (!text || busy) return;
     prompt.remember(text);

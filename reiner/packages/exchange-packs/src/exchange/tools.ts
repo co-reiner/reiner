@@ -12,11 +12,13 @@ import {
   INVALID_CALL_ID,
   type ParsedTools,
   searchFilter,
+  searchWhat,
   type ToolCall,
   toolResult,
 } from '@co-reiner/core';
 import { promptFacts } from '../instructions.ts';
 import { packProject } from '../pack.ts';
+import { tooBig } from './limits.ts';
 import { shareFiles } from './share-files.ts';
 import {
   outgoingDir,
@@ -26,7 +28,9 @@ import {
   projectName,
   readTransferState,
   sendsText,
+  stopCheck,
   type TransferContext,
+  toolsOff,
 } from './store.ts';
 import { shareFilesText, shareProjectText } from './text-tools.ts';
 import { answer, type Call, plural, refusedLine, type ToolRun, type ToolRunOptions } from './tool-run.ts';
@@ -35,8 +39,9 @@ export type { ToolRunOptions } from './tool-run.ts';
 
 /**
  * Run the model's tool calls and build the message that answers them.
- * - `share_files` sends again files this chat has already seen, re-read from disk, through the share
- *   rules. No question: it cannot widen what the chat has seen.
+ * - `share_files` sends files through the share rules, re-read from disk, with no question. With packs it
+ *   sends only files this chat has already seen, so it cannot widen that. In the `messages` mode it quotes
+ *   any file the share rules allow (text-tools.ts): there the model may only have seen the file list.
  * - `share_project` sends the whole project in a new pack, as /pack does, after a y/N.
  * - `glob` and `grep` answer inline from the files the share rules allow (search.ts); no question,
  *   because a git-ignored file or one outside the project is never named or read.
@@ -49,6 +54,21 @@ export async function runTools(
   parsed: ParsedTools,
   chatId: string | undefined,
   opts: ToolRunOptions = {},
+): Promise<{ prepared: PackPrepared; summary: string[] }> {
+  // Every pack this run makes checks the user's Esc through the context; cleared again afterwards.
+  ctx.stopped = opts.stopped;
+  try {
+    return await runAll(ctx, parsed, chatId, opts);
+  } finally {
+    ctx.stopped = undefined;
+  }
+}
+
+async function runAll(
+  ctx: TransferContext,
+  parsed: ParsedTools,
+  chatId: string | undefined,
+  opts: ToolRunOptions,
 ): Promise<{ prepared: PackPrepared; summary: string[] }> {
   const s = await readTransferState(ctx);
   const run: ToolRun = {
@@ -110,9 +130,10 @@ async function runOne(run: ToolRun, call: ToolCall): Promise<void> {
     run.summary.push(done.summary);
     return;
   }
-  if (run.filterError) {
+  // The list follows the share rules alone, so a broken search setting does not stop it.
+  if (run.filterError && call.tool !== 'list_files' && call.tool !== 'list_folders') {
     answer(run, [`not run: the user's search settings need fixing. Continue without it.`]);
-    run.summary.push(`${run.who} asked for ${call.tool} ${call.pattern}, not run: ${run.filterError}`);
+    run.summary.push(`${run.who} asked for ${call.tool} ${searchWhat(call)}, not run: ${run.filterError}`);
     return;
   }
   return search(run, call);
@@ -137,6 +158,14 @@ async function shareProject(run: ToolRun, call: Call<'share_project'>): Promise<
     answer(run, [`already attached: ${path.basename(run.pack.file)} above is the whole project.`]);
     return;
   }
+  // Too big to pack: refused before asking, and the model is told how to find the files it needs instead.
+  run.opts.onStatus?.('Checking the project size…');
+  const big = await tooBig(run.ctx);
+  if (big) {
+    answer(run, [big.model]);
+    run.summary.push(`${run.who} asked for the whole project${why}. ${big.user}`);
+    return;
+  }
   const yes = run.opts.confirm
     ? await run.opts.confirm(`${run.who} asks for the whole project${why}. Pack and upload it?`)
     : false;
@@ -147,6 +176,7 @@ async function shareProject(run: ToolRun, call: Call<'share_project'>): Promise<
   }
   run.opts.onStatus?.('Packing the project…');
   const pack = await packProject({
+    ...stopCheck(run.ctx),
     root: run.ctx.host.root,
     outDir: outgoingDir(run.ctx),
     index: run.s.index,
@@ -162,9 +192,14 @@ async function shareProject(run: ToolRun, call: Call<'share_project'>): Promise<
 }
 
 /** `glob` and `grep` are core's own tools: answered there, from the files the share rules allow. */
-async function search(run: ToolRun, call: Call<'glob'> | Call<'grep'>): Promise<void> {
-  run.opts.onStatus?.(call.tool === 'glob' ? `Listing ${call.pattern}…` : `Searching for ${call.pattern}…`);
-  const found = await answerSearchCall(run.ctx.host.root, call, run.filter, run.who);
+async function search(
+  run: ToolRun,
+  call: Call<'glob'> | Call<'grep'> | Call<'list_files'> | Call<'list_folders'>,
+): Promise<void> {
+  run.opts.onStatus?.(
+    call.tool === 'grep' ? `Searching for ${call.pattern}…` : `Listing ${searchWhat(call)}…`,
+  );
+  const found = await answerSearchCall(run.ctx.host.root, call, run.filter, run.who, await toolsOff(run.ctx));
   answer(run, found.lines);
   run.summary.push(found.summary);
 }

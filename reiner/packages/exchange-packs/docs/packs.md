@@ -33,7 +33,7 @@ Example: Microsoft 365 Copilot, the first harness that uses it, is in
 the harness's own upload control (`send(prompt, { attachments })`). The files are the ones git knows:
 tracked files plus new files it does not ignore (`git ls-files --cached --others --exclude-standard`), so
 a file not added yet still reaches the model. They pass the share rules below. **Outside a git repository
-nothing is packed or searched** (since 2026-11-10; before, a folder walk sent every file, `.env`
+nothing is packed or searched** (before, a folder walk sent every file, `.env`
 included): the user is told to run `git init`.
 
 There are two kinds of pack:
@@ -116,7 +116,7 @@ Example of a harness's own mode: Copilot's `onedrive`, which reads the patch fro
 
 A diff found in a reply is offered in every mode, because models sometimes answer that way anyway. For
 the same reason, files a reply offers are taken in every mode: a mode that fetches nothing itself
-(`diff`) uses the `download` mode's way, when the harness offers that mode (since 2026-11-12).
+(`diff`) uses the `download` mode's way, when the harness offers that mode.
 
 ## The messages mode
 
@@ -124,14 +124,19 @@ Built. `messages` (`MESSAGES_MODE`) uploads nothing at all, for accounts where u
 OneDrive, or an organisation that blocks them). It is the one mode that also changes the way out
 (`TransferMode.outbound: 'text'`):
 
-- **Up, quoted in the message.** `/pack` sends the project's file list, names only (at most 400; the
-  model finds the rest with `glob`), never the content, however small the project. The list follows the
+- **Up, quoted in the message.** `/pack` (and `share_project`) sends the project's file list, names only,
+  never the content, however small the project. A project of more than 400 files is not listed cut short:
+  the message says how many files and pages there are and how to get each page with `list_files`
+  (`projectFileList` in core). **Why:** a list that ended "and 16543 more (find them with glob)" looked
+  whole enough that the model went on without the rest. The list follows the
   share rules alone, not the search settings (`include`, `exclude` are for `glob` and `grep`), so it never
   hides a shareable file nor names one `share_files` would refuse. `share_files` quotes
   the files asked for, each under its path (`File PATH:` and a fence longer than any run of backticks in
   the file), and in this mode the model may ask for any file the share rules allow, since it may only have
-  seen the list. `share_project` sends the same list as `/pack`, after a y/N. Files that do not fit the
-  message are named, for a later call; binary and very large files are refused.
+  seen the list. `share_project` sends the same list as `/pack`, after a y/N. Files that do not fit what
+  is left of the message are named, for a later call. Binary and very large files are refused, and so is a
+  file that is larger than the limit on its own, with the reason (`quoteFiles`). **Why:** such a file
+  fits no later message either, so naming it "for a later call" had the model ask for it again without end.
 - **The limit** is `TransferSupport.textLimit` characters of quoted files per message (Copilot: 100,000;
   24,000 when a harness sets none). Copilot's prompt box keeps a longer paste but disables Send above about
   128,000 characters, with no message; the margin leaves room for the sections and the request.
@@ -149,6 +154,28 @@ it the model asks for exactly what the task needs over the next turns, as the Go
 Quoting the whole project when it fits was tried first: it filled the message with files the task did not
 need, and how a project was sent then depended on its size.
 
+## Each direction on its own
+
+Built. A mode sets both directions at once: `messages` quotes files and takes a diff back; `diff`,
+`download` and `onedrive` upload packs and take changes back their own way. Each direction can also be
+set on its own (`exchange/store.ts`, `exchange/settings.ts`):
+
+- `outbound`, `upload` or `text`: how project files go to the model, in packs or quoted in the messages.
+- `inbound`: how changes come back, by the id of a mode that has no outbound of its own (`diff`,
+  `download`, `onedrive`; not `messages`, which sets both).
+
+Saved in `transfer.json` next to `mode`, they override it one direction each; what is not overridden is
+what the mode implies (`messages` implies `diff` back). The mode in effect is the inbound mode with the
+outbound set, so its reply instructions and its way of fetching replies apply, and the files section
+follows the outbound (quoted files or packs). Any combination works, such as files quoted and a patch
+file to download back. Setting a mode clears both overrides.
+
+**Old state reads as it did.** A `transfer.json` with only `mode` gives the same directions, sections and
+signature as before, so instructions saved with `/instructions sync` stay current. With an override the
+signature names both directions (`text+download|…`), so a change of either asks for a sync. An override
+the harness no longer offers is dropped on reading. **Why:** the user wanted quoted files with replies as
+a download, which no single mode gave, and the short way kept for everyone else.
+
 ## Instructions and sections
 
 The model learns the protocol from instruction sections. A section is one of Reiner's headings and
@@ -163,7 +190,7 @@ everything up to the first line that is only three dashes:
 The headings are `## Project packs`, `## Project tools`, `## Pack search index` and
 `## Reply format for changes`.
 
-- **The wording is the one Copilot accepted (2026-11-12).** Copilot checks what is saved in its custom
+- **The wording is the one Copilot accepted.** Copilot checks what is saved in its custom
   instructions and refuses some texts ("Your instructions may contain content that violates Microsoft's
   responsible AI policy"). Three earlier versions were refused: sections between HTML comment markers with
   `<project>` placeholders; a plain version that named the deleted-files list; and one that told the
@@ -189,7 +216,7 @@ The headings are `## Project packs`, `## Project tools`, `## Pack search index` 
   described, so the model has nothing to choose between).
 - The texts are generic (they say NAME for the project and NUMBER for the patch number). Each prompt that needs them starts with one facts line:
   `[Precise] project=test01 pack=test01.zip.docx made=20261110-134331 next-patch=004`. It never names the
-  mode (since 2026-11-10): the `transfer` section the model has is the only reply format it knows.
+  mode: the `transfer` section the model has is the only reply format it knows.
 - `setSections(text, sections)` replaces only Reiner's own sections and leaves the rest alone, blank lines
   included.
 - Keep the sections short: near 3,000 characters together (with four tools and the index).
@@ -204,7 +231,7 @@ The headings are `## Project packs`, `## Project tools`, `## Pack search index` 
 - **In the prompt**, when they are not synced in their current form: once per chat, and again whenever
   the mode or index setting changed (tracked per chat in `transfer.json`). Chats that never got a pack get
   no file-exchange text.
-- **What counts as having had them (2026-11-11).** A chat is recorded as briefed only by a prompt that
+- **What counts as having had them.** A chat is recorded as briefed only by a prompt that
   carried the sections, or one that carried the facts line while the sections were synced. A tool answer
   never counts, because it never carries the sections: before, answering any tool call marked the chat as
   briefed, so a chat could go on without ever being told the format. A chat that got its first pack from
@@ -244,12 +271,27 @@ Two of the four tools send files, so they belong to the pack exchange (the call 
 same pack `/pack` makes (git's files; share rules; the search index
 when it is on), so the model can start from nothing, as with Pack-GitFiles.ps1.
 
+- **Too big, it is not packed** (`exchange/limits.ts`): over `packMaxFiles` files (default 4,000) or
+  `packMaxMB` megabytes of files before compression (default 100), both harness settings. Checked before
+  the question and before packing, quickest first: the file count comes with git's list, so a project over
+  it is refused without reading any size; sizes are read 64 at a time in parallel and stop once over. The
+  answer says why and how to go on: "not packed: the project has 16,943 files, more than the 4,000 a pack
+  may hold. Find what you need with list_folders and list_files, then ask for those files with
+  share_files", naming only listing tools that are on. The user's line names the setting to raise.
+  **Why:** a large project made a pack too big to upload, or slow to build, for a model that needed a few
+  files.
+- **Esc stops packing** at once, between files: a tool run carries the CLI's stop check
+  (`ToolRunOptions.stopped`), every pack a tool makes (`share_project`, and the part or full pack behind
+  `share_files`) checks it while it reads files and before building the index and the ZIP, which cannot be
+  stopped part way, and ends with `Stopped`. No pack is written and nothing goes to the model; the turn
+  ends with "Stopped by the user: nothing was sent." **Why:** "Stopping…" used to wait for the pack to
+  finish, which on a large project took a long while.
 - It widens what the chat has seen, so the TUI asks "<harness> asks for the whole project (reason). Pack
   and upload it?" first. A no, or a caller with no way to ask (scripts), answers "the user declined".
   (`reiner -p` does not run tool calls at all yet.)
 - After it the chat has the project, so Reiner keeps it current before each prompt
   ([above](#keeping-the-project-current)).
-- One tool-result message carries at most one pack, and every result line is true about it (2026-11-11).
+- One tool-result message carries at most one pack, and every result line is true about it.
   `share_project` calls in a reply run first; once a full pack is attached, a `share_files` in the same
   reply makes no second pack and says the files are in that one, and a second `share_project` says it is
   already attached. Two `share_files` calls in a chat without the project go into one part pack.
