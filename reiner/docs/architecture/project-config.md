@@ -1,6 +1,6 @@
 # Project configuration and the `.reiner/` folder
 
-Status: **Proposed** (2026-11-07)
+Status: **Proposed**
 
 Everything Reiner needs for a project lives in `.reiner/` at the project root, including the browser
 profile. Delete the folder and the project is back to a clean state.
@@ -73,6 +73,9 @@ home folder is still a project when Reiner is started in it.
 
 `permissions` is planned (M3), not read yet.
 
+`tools.off` lists the tools the model may not call, by name (`/tools` sets it): calls to them are refused
+([turning tools off](tool-protocol.md#turning-tools-off)).
+
 `toolRounds` is how many tool rounds in a row may follow one prompt: each round answers
 the model's calls and sends the answer. At the limit Reiner stops and says so; `/continue` carries on
 from the last reply with a fresh count. It can be in the global config too, and `/rounds <n>` saves it in
@@ -97,7 +100,7 @@ an edit counts without restarting:
 
 ## Tasks
 
-Built (2026-11-12). `tasks` names commands of the project that Reiner may run: its tests, its linter, its
+Built. `tasks` names commands of the project that Reiner may run: its tests, its linter, its
 type check. A task is a command line, or an object with options:
 
 | Key | Default | Meaning |
@@ -222,7 +225,7 @@ Each harness's entry in `harnesses` can hold two lists of glob patterns for the 
 - **`.git/info/exclude`**: on first run in a project whose root is a git checkout, if `.reiner/` is not
   ignored, Reiner adds it there (local, not committed) and tells the user, so the whole folder stays out
   by default. A linked worktree or a submodule has a `.git` file, not a folder; Reiner follows it to the
-  repository's own `info/exclude` (2026-11-11). A project in a sub-folder of a larger repository gets no
+  repository's own `info/exclude`. A project in a sub-folder of a larger repository gets no
   exclude entry, only the `.reiner/.gitignore` above.
 
 Reiner never edits the project's own `.gitignore` without asking.

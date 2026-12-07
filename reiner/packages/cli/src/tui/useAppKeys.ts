@@ -57,8 +57,10 @@ export function useAppKeys(k: KeyState): void {
       return;
     }
     if (k.question) {
-      // y answers yes; anything else (n, Enter, Esc) answers no.
+      // y answers yes; a answers always where the question takes it; anything else (n, Enter, Esc) answers no.
       if (char === 'y' || char === 'Y') k.question.answer(true);
+      else if ((char === 'a' || char === 'A') && k.question.kind === 'confirm' && k.question.always)
+        k.question.always();
       else if (char === 'n' || char === 'N' || key.return || key.escape) k.question.answer(false);
       return;
     }

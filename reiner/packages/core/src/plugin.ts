@@ -32,6 +32,13 @@ export interface PluginHost {
   busy(label: string | null): void;
   /** Ask the user a yes/no question. Resolves true only for an explicit "y". */
   confirm(question: string): Promise<boolean>;
+  /**
+   * Ask yes, no or always (`a`): "always" is the plugin's to remember for the rest of the session. Absent
+   * where the host cannot ask it; use `confirm`.
+   */
+  confirmAlways?(question: string): Promise<'yes' | 'no' | 'always'>;
+  /** True when a tool answer's files (`ToolAnswer.attachments`) can go to the model now, as uploads. */
+  canAttach?(): Promise<boolean>;
 }
 
 /** What a plugin's command may ask of the host. */

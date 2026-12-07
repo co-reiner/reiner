@@ -77,7 +77,11 @@ export function QuestionBox({ question }: { question: Question }) {
         <Text color="yellow">? </Text>
         {question.text}{' '}
         <Text color="gray">
-          {question.kind === 'text' ? '(type below · Enter sends · Esc for none)' : '(y/N)'}
+          {question.kind === 'text'
+            ? '(type below · Enter sends · Esc for none)'
+            : question.always
+              ? '(y/N · a always)'
+              : '(y/N)'}
         </Text>
       </Text>
     </Box>

@@ -69,8 +69,12 @@ pnpm add -g @co-reiner/reiner
 or `pnpm add -g co-reiner`). Either way the command is `reiner`.
 
 This package brings the CLI ([`@co-reiner/cli`](https://www.npmjs.com/package/@co-reiner/cli))
-together with its harnesses, today [`@co-reiner/harness-ms`](https://www.npmjs.com/package/@co-reiner/harness-ms)
-for Microsoft 365 Copilot. The CLI on its own has no harness and is only useful for building on.
+together with its harnesses, [`@co-reiner/harness-ms`](https://www.npmjs.com/package/@co-reiner/harness-ms)
+for Microsoft 365 Copilot and the experimental
+[`@co-reiner/harness-gs`](https://www.npmjs.com/package/@co-reiner/harness-gs) for Google Search's AI
+mode, and with two plugins: MCP servers ([`@co-reiner/mcp`](https://www.npmjs.com/package/@co-reiner/mcp))
+and the download tool ([`@co-reiner/download`](https://www.npmjs.com/package/@co-reiner/download)). The
+CLI on its own has no harness and is only useful for building on.
 
 ## Harnesses
 
@@ -111,6 +115,7 @@ their arguments.
 | `/mcp init`                    | Writes the MCP settings, with comments and an example server, into the project's config. `reiner init` does it for a new project. |
 | `/continue`                    | Picks up the chat's last reply again: answers its tool calls, or offers its changes.                                              |
 | `/rounds [n]`                  | Shows or sets how many tool rounds may follow one prompt (default 5).                                                             |
+| `/tools`                       | Ticks which tools the model may call: Reiner's own and the plugins'. Unticked ones are refused.                                   |
 | `/plugin [add <name>]`         | Lists the plugins, or adds one on demand, e.g. `/plugin add voice`.                                                               |
 | `/clear`, `/exit`              | Clears the screen; quits.                                                                                                         |
 
@@ -121,12 +126,15 @@ Microsoft 365 Copilot they are in [its README](https://www.npmjs.com/package/@co
 
 - `reiner -p "<prompt>"` sends one prompt and prints the reply as Markdown (`--new-chat` starts a chat
   first).
-- `reiner <command> [args]` runs any command once, including the harness's, for example `reiner login` or
-  `reiner chats --json` with Copilot. Questions that need a "y" are answered "no" when nothing can type, so
+- `reiner <command> [args]` runs one of the active harness's commands once, for example `reiner login` or
+  `reiner chats --json` with Copilot. Reiner's global slash commands (`/tools`, `/rounds`, `/continue`
+  and the others in the table above) run in the TUI only, apart from the shell commands listed below. Questions that need a "y" are answered "no" when nothing can type, so
   those operations are declined. Other commands still do their normal work, such as signing in, sending a
   prompt or uploading packs.
 - `reiner init`, `reiner harness [id]` and `reiner status [--check]` set up and inspect the project.
-- `reiner plugin add <name>` adds a plugin, the same as `/plugin add`. **Voice mode** is one: talk with
+- `reiner plugin add <name>` adds a plugin, the same as `/plugin add`. A name always means an npm package
+  (`voice` is `@co-reiner/voice`), even when a folder of that name is in the current one; a plugin in a
+  local folder is written as a path, e.g. `/plugin add ./my-plugin`. **Voice mode** is one: talk with
   the model in a room, with speech handled on your computer. See
   [`@co-reiner/voice`](https://www.npmjs.com/package/@co-reiner/voice).
 - Options for any run, before or after the command: `--harness <id>`, `--show-browser`, `--hide-browser`,

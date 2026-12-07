@@ -100,6 +100,15 @@ const TOOLS = {
 } as const;
 const TOOL_NAMES = Object.keys(TOOLS) as (keyof typeof TOOLS)[];
 
+/** Reiner's own tools with what each does, for `/tools`. */
+export const BUILTIN_TOOLS: { name: keyof typeof TOOLS; detail: string }[] = [
+  { name: 'share_files', detail: 'send files the chat has seen again' },
+  { name: 'share_project', detail: 'send the whole project (asks first)' },
+  { name: 'glob', detail: 'list project files by pattern' },
+  { name: 'grep', detail: 'search project files' },
+  { name: 'run_task', detail: "run one of the project's tasks (asks first)" },
+];
+
 export interface ParsedTools {
   calls: ToolCall[];
   /** Calls to tools the host offers from outside Reiner (its plugins'), by the names it gave. */

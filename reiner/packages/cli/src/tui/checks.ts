@@ -33,7 +33,8 @@ export const newChecksState = (): ChecksState => ({
 });
 
 /** What the checks need of the TUI: the session, a place to print, the spinner and the y/N question. */
-export type ChecksApi = Pick<CommandApi, 'session' | 'print' | 'busy' | 'confirm' | 'checks'>;
+export type ChecksApi = Pick<CommandApi, 'session' | 'print' | 'busy' | 'confirm' | 'checks'> &
+  Partial<Pick<CommandApi, 'confirmAlways'>>;
 
 const harnessName = (api: ChecksApi) => api.session.harness?.displayName ?? 'The model';
 

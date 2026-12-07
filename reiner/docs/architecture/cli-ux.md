@@ -1,6 +1,6 @@
 # CLI and TUI
 
-Status: **Proposed** (2026-11-07)
+Status: **Proposed**
 
 This doc covers what Reiner does the same for every harness. Commands that depend on a harness come from
 that harness's package; see [Harness commands](#harness-commands).
@@ -45,7 +45,7 @@ precedence over a harness command of the same name. One-shot harness commands ar
 
 ## Logo
 
-Built (2026-11-11). Monochrome, so it reads in any terminal theme and takes the TUI's accent colour.
+Built. Monochrome, so it reads in any terminal theme and takes the TUI's accent colour.
 An R whose leg runs out as a rein, through the bit, to the prompt: the rider drives the harness through
 its own page, the one contact point, the way a bit is the only contact with a horse.
 
@@ -85,6 +85,7 @@ reserved: a harness command with one of these names is dropped.
 | `/browser show\|hide` | Show the window or run it in the background; restarts the browser (built) |
 | `/mcp [tools \| reload \| detail [names\|arguments]]` | The MCP plugin's command, listed only when the plugin is handed in ([plugins](plugins.md)). The MCP servers, their state and tools; `tools` ticks which servers and tools are offered to the model (a tree, saved in the project's config); `reload` restarts them from the config; `detail` shows or sets what the prompt line says about each tool ([tool protocol](tool-protocol.md#external-tools-mcp)) |
 | `/continue` | Handle the open chat's last reply again, read back from the page: answer its tool calls and carry on, or offer its changes. For a reply that was not handled (after a restart, or a turn that stopped). Needs a harness with chat history |
+| `/tools` | Tick the tools the model may call, Reiner's own and the plugins'; unticked ones are saved as `tools.off` and refused ([turning tools off](tool-protocol.md#turning-tools-off)) |
 | `/rounds [n]` | Show or set how many tool rounds in a row may follow one prompt (`toolRounds`, 1 to 50, default 5); saved in the project's config |
 | `/plugin [list \| add <name> \| off <name> \| on <name>]` | List the plugins, or add one on demand (`/plugin add voice`); also `reiner plugin …` from the shell ([adding a plugin](plugins.md#adding-a-plugin)) |
 | `/voice …` | The voice plugin's command, listed only once the plugin is added ([voice mode](../../packages/voice/docs/voice.md#commands)) |
@@ -134,7 +135,7 @@ harness's own; the plugin runs against the project's session, with no browser ne
 the plugins started (an MCP plugin's servers) is closed before the process exits, waiting five seconds
 at most, as on quitting the TUI. Reiner's own flags count before or after the command name (`reiner models --hide-browser`,
 `reiner status --keep-browser`, `reiner --json models`); any other option belongs to the command
-(`reiner models --debug`), and everything after `--` is passed to it as it is. Why (2026-11-11): commander's
+(`reiner models --debug`), and everything after `--` is passed to it as it is. Why: commander's
 `passThroughOptions` stopped reading Reiner's flags at the command name, so `--hide-browser` after it was
 handed to the harness command and ignored.
 

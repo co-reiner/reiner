@@ -65,6 +65,8 @@ export const ConfigSchema = z.looseObject({
    * (`/rounds`). A stop that keeps a model from looping on tool calls in a chat nobody is watching.
    */
   toolRounds: z.number().int().min(1).max(50).default(5),
+  /** Tools the user turned off (`/tools`), by the name the model calls them: refused, and left out of tool lines. */
+  tools: z.object({ off: z.array(z.string().min(1)).default([]) }).prefault({}),
 });
 
 export type ReinerConfig = z.infer<typeof ConfigSchema>;
@@ -175,4 +177,10 @@ export async function addHarnessToConfig(
   else if (!(harnessId in harnesses)) edit(['harnesses', harnessId], defaults);
   edit(['defaultHarness'], harnessId);
   await writeFile(file, text, 'utf8');
+}
+
+/** The tools turned off in a raw config (`tools.off`), for plugins that read the config themselves. */
+export function toolsOff(raw: Record<string, unknown>): string[] {
+  const tools = raw.tools as { off?: unknown } | undefined;
+  return Array.isArray(tools?.off) ? tools.off.filter((t): t is string => typeof t === 'string') : [];
 }
