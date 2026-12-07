@@ -3,9 +3,8 @@
 Built. A plugin adds to every harness what Reiner itself does not: tools the model may call, a line for the
 prompt, slash commands and a status badge, and, for a plugin that acts on its own, chat turns it starts.
 The CLI knows plugins only through the contract in core (`core/src/plugin.ts`); it has no code for any one
-plugin. The first plugin is MCP (`@co-reiner/mcp`, [tool protocol: external tools](tool-protocol.md#external-tools-mcp)),
-bundled; the second is voice mode (`@co-reiner/voice`, [voice mode](../../packages/voice/docs/voice.md)),
-added on demand.
+plugin. The bundled plugins are MCP (`@co-reiner/mcp`, [tool protocol: external tools](tool-protocol.md#external-tools-mcp))
+and the download tool (`@co-reiner/download`); others are added on demand.
 
 **Why plugins.** MCP is not part of driving a harness, and not every install needs it: the bare CLI should
 not carry an MCP client and its dependencies, nor know MCP's names. Handing plugins in, as harnesses are
@@ -107,4 +106,3 @@ whichever exchange answers the reply, and their attachments (an image) go with t
   quiet tools in a chat turn; `cli/src/tui/commands/plugin.ts`: a plugin's command as a slash command;
   `cli/src/tui/useLivePlugins.ts`: live plugins; `cli/src/tui/PluginOverlay.tsx`: their lines above the prompt; `cli/src/plugin-store.ts`: plugins added on demand.
 - `packages/mcp/src/plugin/`: the MCP plugin.
-- `packages/voice/src/`: the voice plugin; `packages/voice/engine/`: its Python engine.

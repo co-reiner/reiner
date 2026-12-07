@@ -88,7 +88,6 @@ reserved: a harness command with one of these names is dropped.
 | `/tools` | Tick the tools the model may call, Reiner's own and the plugins'; unticked ones are saved as `tools.off` and refused ([turning tools off](tool-protocol.md#turning-tools-off)) |
 | `/rounds [n]` | Show or set how many tool rounds in a row may follow one prompt (`toolRounds`, 1 to 50, default 5); saved in the project's config |
 | `/plugin [list \| add <name> \| off <name> \| on <name>]` | List the plugins, or add one on demand (`/plugin add voice`); also `reiner plugin …` from the shell ([adding a plugin](plugins.md#adding-a-plugin)) |
-| `/voice …` | The voice plugin's command, listed only once the plugin is added ([voice mode](../../packages/voice/docs/voice.md#commands)) |
 | `/clear` | Clear the screen (built) |
 | `/exit` | Quit and close the browser (built) |
 

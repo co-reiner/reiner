@@ -72,8 +72,6 @@ packages/
                   #                          under Reiner's names, `/mcp`; the CLI knows it only as a plugin
   download/       # @co-reiner/download  the download tool as a bundled plugin: `reiner__download` saves a
                   #                          file from a URL into the project after a y/N
-  voice/          # @co-reiner/voice    voice mode, a plugin added on demand (not bundled): `/voice`, the
-                  #                          `voice__speak` tool, and engine/, its local Python speech engine
   browser/        # @co-reiner/browser  Playwright launcher, profile management, page helpers
   harness-ms/     # @co-reiner/harness-ms  Microsoft harness: the m365-copilot module (copilot/),
                   #                             its slash commands (commands/), its pack exchange with the
@@ -98,7 +96,6 @@ Besides the code headers' own links, these docs apply to a whole package:
 | `exchange-packs/` | [its own doc](packages/exchange-packs/docs/packs.md), [file exchange](docs/architecture/file-exchange.md), [harness modules: file exchange](docs/architecture/modules.md#file-exchange) |
 | `mcp/` | [plugins](docs/architecture/plugins.md), [tool protocol: external tools](docs/architecture/tool-protocol.md#external-tools-mcp), [project config: MCP servers](docs/architecture/project-config.md#mcp-servers) |
 | `download/` | [plugins](docs/architecture/plugins.md), [tool protocol: downloading files](docs/architecture/tool-protocol.md#downloading-files) |
-| `voice/` | [its own doc](packages/voice/docs/voice.md), [plugins: live plugins](docs/architecture/plugins.md#live-plugins), [plugins: adding a plugin](docs/architecture/plugins.md#adding-a-plugin) |
 | `reiner/`, `cli/`, `co-reiner/` | [tech stack: distribution](docs/architecture/tech-stack.md#distribution) (the bundle and the bare CLI, lockstep releases, reserving the name) |
 
 Product name in prose is **Reiner**, and the unattended runner in `../reiner-agent/` is **Reiner Agent**
@@ -142,8 +139,7 @@ organisation, and the unscoped npm proxy package `co-reiner`.
   (`hasCommand` in `packages/cli/src/tui/hints.ts`): the CLI must read well for any harness.
 - Slash commands that depend on what a harness can do live in its package (`HarnessModule.commands`,
   [harness commands](docs/architecture/modules.md#harness-commands)). The CLI keeps only global ones (`help`, `harness`,
-  `status`, `browser`, `continue`, `rounds`, `tools`, `plugin`, `clear`, `exit`); `/mcp` is the MCP plugin's and `/voice`
-  the voice plugin's. The CLI has no
+  `status`, `browser`, `continue`, `rounds`, `tools`, `plugin`, `clear`, `exit`); `/mcp` is the MCP plugin's. The CLI has no
   code for any one plugin: it knows them only through `core/src/plugin.ts`, and a harness command never hides a global name.
 - Every tool call from a model is untrusted input: validate with zod, and route side effects
   (write, delete, shell) through the permission system.
