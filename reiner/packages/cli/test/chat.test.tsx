@@ -173,7 +173,8 @@ describe('/continue and /rounds', () => {
     await until(() => frames.join('\n').includes('Saved: up to 2 tool rounds'));
     expect(await readFile(session.paths.configFile, 'utf8')).toContain('"toolRounds": 2');
     await typeAndEnter(stdin, 'list the docs');
-    await until(() => frames.join('\n').includes('Stopped after 2 tool rounds in a row.'));
+    // Three rounds, each a real glob over git: slow on a loaded Windows machine, so a longer wait.
+    await until(() => frames.join('\n').includes('Stopped after 2 tool rounds in a row.'), 15_000);
     // The prompt, then one answer per allowed round.
     expect(sent).toHaveLength(3);
   });

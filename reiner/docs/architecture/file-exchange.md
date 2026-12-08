@@ -112,6 +112,17 @@ its name comes from the `diff --git` line), and recycled only after the rest has
 `git apply --check`, so a diff that does not apply changes nothing. If no recycle bin is available, the
 deletion fails and says so. Files a change overwrites are not backed up.
 
+**A diff that does not fit as it is** gets gentler tries (`TRIES` in `core/src/transfer/apply.ts`), each
+checked with `git apply --check` before anything is written: ignoring whitespace in context lines (a file
+with CRLF line ends and a patch with LF; lines the patch adds keep its LF), then requiring one line of
+context on each side (`-C1`), for a patch whose outer context lines were made up. The lines a hunk removes
+must still match exactly, so a change cannot land on different text. The user is told when a try was
+needed ("Applied with relaxed context: …"). When none fits, the model is told its patch does not fit the
+current files, and to ask for them with `share_files` or `share_folder` and make the patch from them, not
+from a rebuilt copy (`cli/src/tui/commands/outcome.ts`). **Why:** Copilot in the `messages` mode rebuilt
+files it had seen quoted, padded a hunk's context with a made-up `// pad` line, checked the patch against
+its own copy, and every hunk failed at line 1.
+
 On Windows the same holds where there is no Recycle Bin to go to. Every path is checked
 before any is touched: a network share has none and a removable drive may have none, so those are
 refused and nothing is deleted. The shell is called so that Windows itself asks before it would delete
