@@ -74,3 +74,18 @@ describe('telling the model what was applied', () => {
     expect(outcomeMessage([])).toBeUndefined();
   });
 });
+
+describe('a patch that does not fit', () => {
+  it('tells the model to get the current files and make the patch from them', () => {
+    const text = outcomeMessage([
+      { kind: 'failed', files: ['README.md'], error: 'error: README.md: patch does not apply' },
+    ]);
+    expect(text).toContain('Your patch does not fit my current files');
+    expect(text).toContain('Ask for the current files with share_files (or share_folder)');
+  });
+
+  it('adds nothing for another kind of failure', () => {
+    const text = outcomeMessage([{ kind: 'failed', files: ['a.txt'], error: 'disk full' }]);
+    expect(text).not.toContain('does not fit');
+  });
+});

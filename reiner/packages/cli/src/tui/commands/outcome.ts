@@ -10,11 +10,22 @@ export type Outcome =
   | { kind: 'declined'; files: string[]; reason: string }
   | { kind: 'failed'; files: string[]; error: string };
 
+/**
+ * What to do when a patch did not fit the files: its context lines (or the file itself) are not what is on
+ * disk, usually because the model wrote it against a copy it rebuilt, not the current file.
+ */
+function doesNotFit(error: string): string {
+  if (!/patch does not apply|patch failed|corrupt patch|No such file|does not exist in index/i.test(error))
+    return '';
+  return ' Your patch does not fit my current files: its context lines, or the files themselves, are not what is on my disk. Do not rebuild files from memory or check a patch against a reconstructed copy. Ask for the current files with share_files (or share_folder), make the patch from them with real context lines, and send a new file as a new file (/dev/null as the old side).';
+}
+
 const list = (files: string[]) => files.join(', ');
 
 function line(o: Outcome): string {
   if (o.kind === 'applied') return `I applied your changes to ${list(o.files)}.`;
-  if (o.kind === 'failed') return `Your changes to ${list(o.files)} did not apply: ${o.error}`;
+  if (o.kind === 'failed')
+    return `Your changes to ${list(o.files)} did not apply: ${o.error}${doesNotFit(o.error)}`;
   const why = o.reason.trim();
   return `I did not apply your changes to ${list(o.files)}.${why ? ` My reason: ${why}` : ''}`;
 }

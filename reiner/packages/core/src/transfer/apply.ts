@@ -72,12 +72,54 @@ function git(root: string, args: string[], input?: string): Promise<{ stdout: st
 }
 
 /**
+ * How a diff is tried, in order, each checked with `git apply --check` before anything is written: as it is;
+ * ignoring whitespace in context lines (a file with CRLF line ends, a patch with LF); and with one line of
+ * context required on each side (`-C1`), for a patch whose outer context lines were made up (a model's
+ * `// pad`). The lines a hunk removes must still match exactly in every try.
+ */
+const TRIES: { flags: string[]; note?: string }[] = [
+  { flags: [] },
+  {
+    flags: ['--ignore-whitespace'],
+    note: 'ignoring whitespace in its context lines (line endings or spaces differed)',
+  },
+  {
+    flags: ['--ignore-whitespace', '-C1'],
+    note: 'with relaxed context: some of its context lines did not match, so only one had to on each side',
+  },
+];
+
+/** The first way `git apply --check` takes the diff, or its error for the plain try when none does. */
+async function firstThatApplies(
+  cwd: string,
+  args: string[],
+  rest: string,
+): Promise<{ flags: string[]; note?: string }> {
+  let first: unknown;
+  for (const t of TRIES) {
+    try {
+      await git(cwd, [...args, ...t.flags, '--check', '-'], rest);
+      return t;
+    } catch (e) {
+      first ??= e;
+    }
+  }
+  throw first;
+}
+
+/**
  * Check, then apply a unified diff with `git apply`. `--recount` tolerates the wrong hunk line counts
- * models often write. Files the diff deletes go to the recycle bin (`trash`), never deleted for good, and
- * only after the rest of the diff has passed `git apply --check`, so a rejected diff changes nothing.
+ * models often write; a diff that does not fit as it is gets the gentler tries in `TRIES`, and `onNote`
+ * says which one it took. Files the diff deletes go to the recycle bin (`trash`), never deleted for good,
+ * and only after the rest of the diff has passed `git apply --check`, so a rejected diff changes nothing.
  * `checkDiff` first refuses any diff whose names git would read differently from the ones checked here.
  */
-export async function applyDiff(root: string, diff: string, trash: Trash = moveToTrash): Promise<string[]> {
+export async function applyDiff(
+  root: string,
+  diff: string,
+  trash: Trash = moveToTrash,
+  onNote?: (note: string) => void,
+): Promise<string[]> {
   checkDiff(diff);
   for (const f of diffFiles(diff)) safeTarget(root, f);
   const { rest, deleted } = splitDeletions(diff);
@@ -92,9 +134,10 @@ export async function applyDiff(root: string, diff: string, trash: Trash = moveT
     '--whitespace=nowarn',
     ...(repo?.prefix ? [`--directory=${repo.prefix}`] : []),
   ];
-  if (hasRest) await git(cwd, [...args, '--check', '-'], rest);
+  const way = hasRest ? await firstThatApplies(cwd, args, rest) : undefined;
   if (deleted.length) await trashExisting(root, deleted, trash);
-  if (hasRest) await git(cwd, [...args, '-'], rest);
+  if (way) await git(cwd, [...args, ...way.flags, '-'], rest);
+  if (way?.note) onNote?.(`Applied ${way.note}.`);
   return [...(hasRest ? diffFiles(rest) : []), ...deleted];
 }
 
@@ -111,11 +154,11 @@ async function trashExisting(root: string, paths: string[], trash: Trash): Promi
 export async function applyChangeSet(
   root: string,
   set: ChangeSet,
-  opts: { trash?: Trash } = {},
+  opts: { trash?: Trash; onNote?: (note: string) => void } = {},
 ): Promise<string[]> {
   const trash = opts.trash ?? moveToTrash;
   if (set.kind === 'document') throw new Error(`${set.source} is ${set.what}, not a patch.`);
-  if (set.kind === 'diff') return applyDiff(root, set.diff, trash);
+  if (set.kind === 'diff') return applyDiff(root, set.diff, trash, opts.onNote);
   // Check every path first, so a bad entry stops the whole set before anything is written.
   const writes = set.writes.map((w) => ({ ...w, target: safeTarget(root, w.path) }));
   const deletes = set.deletes.map((d) => ({ path: d, target: safeTarget(root, d) }));
