@@ -12,7 +12,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { type FileFilter, shareableFiles } from '../transfer/share.ts';
-import { globToRegExp } from './glob.ts';
+import { globStart, globToRegExp } from './glob.ts';
 import { BACKTRACK_MESSAGE, canBacktrackBadly } from './regex-safety.ts';
 import { decodeText } from './text.ts';
 
@@ -49,7 +49,9 @@ const LINE_TESTED = 2000;
 const GREP_BUDGET_MS = 5000;
 /** The time budget is also checked after this many lines of one file. */
 const BUDGET_LINES = 2000;
-const STOPPED = `stopped after ${GREP_BUDGET_MS / 1000} s; narrow the pattern or add a glob`;
+/** Why a search stopped, and how far it got: "no lines match" alone would read as an answer. */
+const stoppedAfter = (searched: number, total: number) =>
+  `stopped after ${GREP_BUDGET_MS / 1000} s, having searched ${searched.toLocaleString('en-AU')} of ${total.toLocaleString('en-AU')} files; narrow the pattern or add a glob`;
 
 export interface GlobResult {
   files: string[];
@@ -58,7 +60,7 @@ export interface GlobResult {
 
 export async function globFiles(root: string, pattern: string, filter: FileFilter = {}): Promise<GlobResult> {
   const re = globToRegExp(pattern);
-  const matched = (await shareableFiles(root, filter)).filter((f) => re.test(f));
+  const matched = (await shareableFiles(root, filter, globStart(pattern))).filter((f) => re.test(f));
   return { files: matched.slice(0, GLOB_LIMIT), total: matched.length };
 }
 
@@ -87,17 +89,22 @@ export async function grepFiles(root: string, pattern: string, opts: GrepOptions
   const re = new RegExp(pattern, opts.ignoreCase ? 'i' : '');
   const only = opts.glob ? globToRegExp(opts.glob) : undefined;
   const base = path.resolve(root);
+  // Only what the glob can match is listed; the clock starts once the list is ready, so the budget is
+  // for searching, not for listing a large project.
+  const files = (await shareableFiles(root, opts.filter, opts.glob ? globStart(opts.glob) : '')).filter(
+    (f) => !only || only.test(f),
+  );
   const started = Date.now();
   const late = () => Date.now() - started > GREP_BUDGET_MS;
+  let searched = 0;
   const matches: GrepResult['matches'] = [];
   const hitFiles = new Set<string>();
   let total = 0;
   let stopped: string | undefined;
-  for (const file of await shareableFiles(root, opts.filter)) {
-    // Before the glob test too: the budget covers the time spent matching paths.
-    if (!stopped && late()) stopped = STOPPED;
+  for (const file of files) {
+    if (!stopped && late()) stopped = stoppedAfter(searched, files.length);
     if (stopped) break;
-    if (only && !only.test(file)) continue;
+    searched++;
     const full = path.join(base, ...file.split('/'));
     const info = await stat(full).catch(() => undefined);
     if (!info || info.size > GREP_MAX_FILE) continue;
@@ -107,7 +114,7 @@ export async function grepFiles(root: string, pattern: string, opts: GrepOptions
     for (let i = 0; i < lines.length; i++) {
       // Inside a file too: one large file of slow lines must not outlast the budget.
       if (i > 0 && i % BUDGET_LINES === 0 && late()) {
-        stopped = STOPPED;
+        stopped = stoppedAfter(searched, files.length);
         break;
       }
       const line = lines[i] as string;
