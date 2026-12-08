@@ -1,6 +1,6 @@
 /**
  * @file Finding the tool-call blocks in a reply: fenced blocks tagged `reiner-tool`, or a lone block whose
- * tag the harness's page lost.
+ * tag the harness's page lost; and blocks that only look like calls, for the host to offer to the user.
  * @see {@link ../../../../docs/architecture/tool-protocol.md#call-format-built | Tool protocol: call format}
  * @see {@link ../../../harness-ms/docs/module.md#page-lessons | Copilot module: page lessons}
  */
@@ -39,4 +39,14 @@ export function toolBlocks(markdown: string): string[] {
   const outside = markdown.replace(only[0], '').trim();
   const body = (only[2] ?? '').trim();
   return outside === '' && looksLikeCall(body) ? [body] : [];
+}
+
+/**
+ * Blocks that look like calls but are not taken as calls: a reply with no tagged block and more than a
+ * lone call, such as a question offering two alternatives ("send this; if the file is missing, send that").
+ * The host may offer them to the user to run; they never run on their own.
+ */
+export function suggestedCallBlocks(markdown: string): string[] {
+  if (toolBlocks(markdown).length) return [];
+  return [...markdown.matchAll(ANY_BLOCK)].map((m) => (m[2] ?? '').trim()).filter(looksLikeCall);
 }

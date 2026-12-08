@@ -13,6 +13,7 @@ export * from './parts.ts';
 export * from './plugin.ts';
 export * from './project.ts';
 export * from './state.ts';
+export * from './tools/blocks.ts';
 export * from './tools/descriptions.ts';
 export * from './tools/external.ts';
 export * from './tools/folders.ts';

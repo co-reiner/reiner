@@ -52,6 +52,14 @@ What the parser allows for:
   language. So a reply that is nothing but one code block holding a JSON object with a `name` and
   `arguments` also counts as a call; a JSON example inside a normal answer never does.
   (Seen in Copilot: [module.md](../../packages/harness-ms/docs/module.md#page-lessons).)
+- **Calls a reply only suggests are offered, never run on their own.** A reply that makes no call but holds
+  blocks that look like calls to tools Reiner or a plugin answers (a question with alternatives: "send
+  this; if the file does not exist, send that") shows them as a tick list: "Copilot suggested 2 tool calls
+  but did not make them. Run the ticked ones?" (`cli/src/tui/suggested.ts`). One suggestion starts ticked;
+  several start unticked, since they are usually alternatives; Esc runs none. What is ticked is answered
+  as if the model had called it, and turned-off tools are still refused. A block naming no known tool is
+  an example and is left alone. **Why:** with the tag lost and text around the blocks, such a reply
+  stopped the turn, and the user had to type the call back.
 - **Several calls in one reply** are several `reiner-tool` blocks, one object each. They are all answered
   in one message. (The API calls this parallel function calling.)
 - **Only `name` and `arguments` are needed.** `type` and `call_id` may be left out, and the text the
