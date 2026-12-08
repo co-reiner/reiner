@@ -155,7 +155,14 @@ inline in the `output` of the tool-result message, no pack: `glob` lists paths, 
   not stall the TUI.
 - Limits: `glob` lists 200 paths, `grep` 100 lines (each cut at 200 characters), and says how many there
   were in all. `grep` skips files over 1 MB, binary files and lines over 2,000 characters, and stops after
-  5 seconds. A bad regular expression gets the error back. One expression that backtracks badly on one
+  5 seconds of searching, saying how far it got ("having searched 1,200 of 16,943 files"). The clock starts
+  once the file list is ready: listing and checking a large project's files can take seconds by itself.
+  **Why:** counted from the start, a 17,000-file project spent the whole 5 seconds listing, and `grep`
+  answered "no lines match" for a file it never read.
+- A glob's fixed start narrows the list at git (`globStart` in `tools/glob.ts`): `src/**/*.ts` lists only
+  `src/`, and a path with no wildcard (`tools/x/package.json`) lists only that file, so searching one file
+  of a large project is quick. A pattern with no `/` still matches in any folder, so it lists everything.
+  A bad regular expression gets the error back. One expression that backtracks badly on one
   line can still stall the search; it runs in the TUI process.
 - They need no y/N: they only read files the share rules would let `share_project` send. They do widen
   what the chat knows (names and matching lines), which is why the share rules are applied in full.

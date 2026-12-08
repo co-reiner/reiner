@@ -144,10 +144,25 @@ export interface FileFilter {
   exclude?: string[];
 }
 
-export async function shareableFiles(root: string, filter: FileFilter = {}): Promise<string[]> {
+/**
+ * `under` limits the list to one folder or file of the project (a glob's fixed start, `src/` of `src/**`):
+ * git lists only that, so a search there does not check every file of a large project. It is read
+ * literally (no pathspec magic); one that climbs out of the project lists everything.
+ */
+export async function shareableFiles(root: string, filter: FileFilter = {}, under = ''): Promise<string[]> {
   if (!(await gitRepo(root))) throw new Error(NO_GIT);
+  const spec = under && !under.split('/').includes('..') && !/^([a-z]:|\/)/i.test(under) ? under : '.';
   const listed = (
-    await git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.'])
+    await git(root, [
+      '--literal-pathspecs',
+      'ls-files',
+      '-z',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '--',
+      spec,
+    ])
   )
     .split('\0')
     .filter(Boolean);
@@ -158,7 +173,16 @@ export async function shareableFiles(root: string, filter: FileFilter = {}): Pro
     const have = new Set(allowed);
     // Untracked files git ignores, and tracked ones an ignore rule matches now (left out above).
     const ignored = (
-      await git(root, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', '.'])
+      await git(root, [
+        '--literal-pathspecs',
+        'ls-files',
+        '-z',
+        '--others',
+        '--ignored',
+        '--exclude-standard',
+        '--',
+        spec,
+      ])
     )
       .split('\0')
       .filter(Boolean);
