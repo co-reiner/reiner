@@ -1,0 +1,51 @@
+{
+  "name": "@co-reiner/voice",
+  "version": "0.0.2",
+  "description": "Reiner voice mode: listens to the room with local speech-to-text and speaker labels, and speaks the model's short answers with local text-to-speech.",
+  "keywords": [
+    "reiner",
+    "ai",
+    "voice",
+    "speech-to-text",
+    "text-to-speech",
+    "diarization"
+  ],
+  "license": "MIT",
+  "author": "Alexandr Yeskov",
+  "homepage": "https://github.com/co-reiner/reiner/tree/main/reiner/packages/voice#readme",
+  "bugs": {
+    "url": "https://github.com/co-reiner/reiner/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/co-reiner/reiner.git",
+    "directory": "reiner/packages/voice"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "engine/reiner_voice",
+    "!**/__pycache__",
+    "!**/*.pyc",
+    "engine/requirements.txt",
+    "engine/requirements-torch.txt",
+    "engine/requirements-aec.txt",
+    "engine/INSTALL.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@co-reiner/core": "workspace:^",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/copy-license.mjs"
+  }
+}

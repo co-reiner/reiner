@@ -1,0 +1,8 @@
+# Step 1 of the engine install: PyTorch. See INSTALL.md and ../docs/voice.md#the-engine.
+#
+# With an NVIDIA GPU (nvidia-smi found), install the CUDA build:
+#   pip install -r requirements-torch.txt --index-url https://download.pytorch.org/whl/cu128
+# Without one (or on macOS), install the default build from PyPI:
+#   pip install -r requirements-torch.txt
+torch>=2.7,<3
+torchaudio>=2.7,<3

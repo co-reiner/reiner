@@ -1,0 +1,21 @@
+# Step 2 of the engine install, after requirements-torch.txt. See INSTALL.md and
+# ../docs/voice.md#the-engine. Python 3.10 to 3.12 (misaki, used by kokoro, needs < 3.13).
+
+# Speech-to-text and the streaming Sortformer diariser. Only the asr extra: the full
+# toolkit pulls training and NLP packages the engine never uses.
+nemo-toolkit[asr]>=2.6,<3.1
+
+# Voice activity detection (utterance cutting).
+silero-vad>=5.1,<7
+
+# Text-to-speech. misaki[en] brings espeakng-loader, which bundles espeak-ng for the
+# out-of-dictionary fallback on Windows, macOS and Linux.
+kokoro>=0.9.4,<1
+misaki[en]>=0.9.4,<1
+# The spaCy model misaki loads; installed here so misaki does not pip-install it at run time.
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+
+# Audio I/O through PortAudio (bundled in the Windows and macOS wheels).
+sounddevice>=0.5,<1
+numpy>=1.26
+
