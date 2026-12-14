@@ -7,7 +7,7 @@
 import {
   answerSearchCall,
   answerTaskCall,
-  INVALID_CALL_ID,
+  earlyAnswers,
   type ParsedTools,
   type PreparedPrompt,
   searchWhat,
@@ -73,10 +73,9 @@ export async function answerCalls(
 ): Promise<{ prepared: PreparedPrompt; summary: string[] }> {
   const run: Run = { ctx, opts, lines: [], summary: [], files: new Map() };
   const who = ctx.displayName;
-  for (const error of parsed.errors) {
-    run.lines.push(toolResult(INVALID_CALL_ID, error));
-    run.summary.push(`Tool call not understood: ${error}`);
-  }
+  const early = earlyAnswers(parsed);
+  run.lines.push(...early.lines);
+  run.summary.push(...early.summary);
   const filter = await filterOf(ctx);
   for (const call of parsed.calls) {
     if (call.tool === 'share_files') await shareFiles(run, call);

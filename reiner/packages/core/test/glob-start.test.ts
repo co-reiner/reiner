@@ -46,5 +46,8 @@ describe('searching under a glob fixed start', () => {
     ]);
     expect((await globFiles(root, 'src/**/*.ts')).files.sort()).toEqual(['src/a.ts', 'src/ui/b.ts']);
     expect((await globFiles(root, '../outside/*')).files).toEqual([]);
+    // Globs ignore case, and so does the narrowed listing.
+    expect((await globFiles(root, 'SRC/**/*.ts')).files.sort()).toEqual(['src/a.ts', 'src/ui/b.ts']);
+    expect((await grepFiles(root, 'name', { glob: 'TOOLS/scs-governance/PACKAGE.json' })).files).toBe(1);
   });
 });

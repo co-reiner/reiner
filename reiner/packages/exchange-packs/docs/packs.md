@@ -273,8 +273,12 @@ pack (`exchange/share-folder.ts`).
 - **Which files:** the ones the share rules allow under that folder, git's list, so ignored files and
   secrets are left out, as for the whole project. Paths in the pack are relative to the project root. A
   folder outside the project (absolute, or with `..`), or one with nothing to share, is answered at once.
-- **The same limits as `share_project`** (`packMaxFiles`, `packMaxMB`), checked before asking: over them
-  the model is pointed at the listing tools.
+- **The same limits as `share_project`** (`packMaxFiles`, `packMaxMB`), checked before asking, for
+  everything the pack will hold: a part pack already attached in the same reply counts too, and a refused
+  addition leaves it as it was. Over them the model is pointed at the listing tools.
+- **With `share_files` in the same reply**, in a chat that has the project: the update pack `share_files`
+  sends keeps the folder's files, with its own base and list of deleted files, so what the folder's answer
+  said was attached is still in the one pack the message carries.
 - **The user says yes first:** "<harness> asks for the folder src/ui (12 files) (reason). Pack and upload
   it?". Where packs are not uploaded (files go quoted, `/transfer out text`), the question says so and
   asks to upload this one folder once: "Packs are not uploaded in this project (files go quoted in

@@ -7,7 +7,7 @@
 import { useRef, useState } from 'react';
 import { type ChatStart, runChat } from './chat-loop.ts';
 import { newChecksState } from './checks.ts';
-import { type CommandApiDeps, createCommandApi } from './command-api.ts';
+import { type CommandApiDeps, createCommandApi, runSlashCommand } from './command-api.ts';
 
 export interface CommandsDeps extends Omit<CommandApiDeps, 'checks' | 'chat'> {
   /** The reply being written right now (markdown so far), or null when no chat is in progress. */
@@ -29,6 +29,9 @@ export function useCommands(d: CommandsDeps) {
   const chat = (start: ChatStart) => chatRef.current(start);
   // True while a turn runs, so a plugin acting on its own (voice) waits for it to end.
   const running = useRef(false);
+  // True while a slash command runs, spinner or not: a command can clear its spinner before it is done
+  // (`/mcp tools` saving and restarting servers). Apart from `running`, since a command may start a turn.
+  const commanding = useRef(false);
   // Goes up each time a turn ends, whoever started it.
   const [turns, setTurns] = useState(0);
   const { setStreaming, ...rest } = d;
@@ -52,5 +55,15 @@ export function useCommands(d: CommandsDeps) {
       setTurns((n) => n + 1);
     }
   };
-  return { api, cancel, chat, running, turns };
+  /** Run a slash command; when it ends, the turn counter goes up so live plugins get their `idle`. */
+  const command = async (text: string, refresh: () => void) => {
+    commanding.current = true;
+    try {
+      await runSlashCommand(api, text, refresh);
+    } finally {
+      commanding.current = false;
+      setTurns((n) => n + 1);
+    }
+  };
+  return { api, cancel, chat, command, commanding, running, turns };
 }

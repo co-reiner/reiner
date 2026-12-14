@@ -1,11 +1,11 @@
 /**
  * @file Fetching one URL into a file: http and https only, redirects followed only while they stay on the same
- * origin, a size and time limit, written to a temporary file next to the target and moved into place only
- * when it is complete.
+ * origin, a size and time limit, written into a private folder made next to the target and moved into place
+ * only when it is complete.
  * @see {@link ../../../docs/architecture/tool-protocol.md#downloading-files | Tool protocol: downloading files}
  */
 import { existsSync } from 'node:fs';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { httpFailure, networkFailure } from './errors.ts';
 
@@ -131,14 +131,17 @@ export async function fetchFile(
   if (!res.ok) throw await httpFailure(res);
   const data = await body(res, opts.limit ?? MAX_BYTES);
   await mkdir(path.dirname(target), { recursive: true });
-  const part = `${target}.download-${process.pid}`;
+  // Staged in a folder created just now, exclusively, next to the target (same drive, so the move is a
+  // rename): nothing already there, a file or a link, is written through or removed. Only that folder is
+  // cleaned up afterwards.
+  const stage = await mkdtemp(path.join(path.dirname(target), '.reiner-download-'));
+  const part = path.join(stage, path.basename(target));
   try {
-    await writeFile(part, data);
+    await writeFile(part, data, { flag: 'wx' });
     if (opts.replacing && existsSync(target)) await opts.replacing(target);
     await rename(part, target);
-  } catch (e) {
-    await rm(part, { force: true });
-    throw e;
+  } finally {
+    await rm(stage, { recursive: true, force: true });
   }
   const contentType = res.headers.get('content-type') ?? undefined;
   return { bytes: data.length, finalUrl: from.href, ...(contentType ? { contentType } : {}) };

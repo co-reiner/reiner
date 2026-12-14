@@ -84,3 +84,54 @@ describe('share_folder', () => {
     expect(t.asked).toEqual([]);
   });
 });
+
+describe('share_folder with other calls in the same reply', () => {
+  const calls = (...blocks: { name: string; arguments: Record<string, unknown> }[]) =>
+    extractToolCalls(blocks.map((b) => ['```reiner-tool', JSON.stringify(b), '```'].join(nl)).join(nl));
+
+  it('keeps to the limits for everything the pack will hold, keeping the earlier folder when refused', async () => {
+    const t = await setup();
+    for (const f of ['a/1.txt', 'a/2.txt', 'a/3.txt', 'b/1.txt', 'b/2.txt', 'b/3.txt']) {
+      await mkdir(path.dirname(path.join(t.root, f)), { recursive: true });
+      await writeFile(path.join(t.root, f), f);
+    }
+    await writeFile(
+      t.session.paths.configFile,
+      JSON.stringify({ harnesses: { alpha: { packMaxFiles: 4 } } }),
+    );
+    const result = await exchangeOf(t.session).runTools(
+      calls(
+        { name: 'share_folder', arguments: { path: 'a' } },
+        { name: 'share_folder', arguments: { path: 'b' } },
+      ),
+      'chat-1',
+      { confirm: async () => true },
+    );
+    expect(result.prepared.pack?.files.sort()).toEqual(['a/1.txt', 'a/2.txt', 'a/3.txt']);
+    expect(result.prepared.prompt).toContain(
+      'not packed: the folder b with the files already attached has 6 files, more than the 4 a pack may hold.',
+    );
+  });
+
+  it('keeps the folder in the pack when share_files then sends what changed in a chat that has the project', async () => {
+    const t = await setup(1);
+    await mkdir(path.join(t.root, 'src'), { recursive: true });
+    await writeFile(path.join(t.root, 'src', 'a.ts'), 'a');
+    await writeFile(path.join(t.root, 'b.txt'), 'b');
+    const transfer = exchangeOf(t.session);
+    await transfer.pack();
+    const sent = await transfer.prepare('look', undefined);
+    await transfer.afterSend('chat-1', sent, 'look');
+    // Something changes, then one reply asks for a folder and for a file.
+    await writeFile(path.join(t.root, 'b.txt'), 'b changed');
+    const result = await transfer.runTools(
+      calls(
+        { name: 'share_folder', arguments: { path: 'src' } },
+        { name: 'share_files', arguments: { paths: ['b.txt'] } },
+      ),
+      'chat-1',
+      { confirm: async () => true },
+    );
+    expect(result.prepared.pack?.files.sort()).toEqual(['b.txt', 'src/a.ts']);
+  });
+});

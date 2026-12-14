@@ -16,6 +16,8 @@ export interface LiveDeps {
   chat(start: ChatStart): Promise<void>;
   /** True while a chat turn runs, whoever started it. */
   running: { current: boolean };
+  /** True while a slash command runs, even with no spinner showing. */
+  commanding: { current: boolean };
   /** Goes up each time a turn ends. */
   turns: number;
   busy: string | null;
@@ -34,6 +36,7 @@ export function useLivePlugins(d: LiveDeps): { escape(): boolean } {
   const [tick, redraw] = useReducer((n: number) => n + 1, 0);
   const busyNow = () =>
     state.current.running.current ||
+    state.current.commanding.current ||
     !!state.current.busy ||
     !!state.current.question ||
     state.current.choosing;

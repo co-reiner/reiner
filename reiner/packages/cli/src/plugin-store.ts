@@ -113,19 +113,22 @@ export async function addPlugin(spec: string, dir: string = storeDir()): Promise
   return entry.package;
 }
 
-/** Turn an added plugin on or off; it stays installed. False when no such plugin was added. */
+/** Turn an added plugin on or off; it stays installed. Its name as registered, or undefined when none was added. */
 export async function setPluginEnabled(
   spec: string,
   enabled: boolean,
   dir: string = storeDir(),
-): Promise<boolean> {
+): Promise<string | undefined> {
   const plugins = await readAdded(dir);
-  const name = packageFor(spec.trim());
-  const found = plugins.find((p) => p.package === name);
-  if (!found) return false;
+  // The name as registered first: a folder plugin keeps its own name (`my-plugin`), which the shorthand
+  // would turn into `@co-reiner/my-plugin`.
+  const exact = spec.trim();
+  const found =
+    plugins.find((p) => p.package === exact) ?? plugins.find((p) => p.package === packageFor(exact));
+  if (!found) return undefined;
   found.enabled = enabled;
   await saveAdded(dir, plugins);
-  return true;
+  return found.package;
 }
 
 /** The export conditions an `import` from Node matches. */

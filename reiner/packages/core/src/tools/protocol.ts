@@ -156,6 +156,11 @@ export interface ParsedTools {
   external?: ExternalToolCall[];
   /** Blocks that were tagged as tool calls but did not parse, with the reason, to report back. */
   errors: string[];
+  /**
+   * Calls the host answers itself without running them (a tool turned off with /tools), each by the id the
+   * model gave it, so the model gets an answer for every call it made.
+   */
+  answered?: { callId: string; tool: string; output: string }[];
 }
 
 /** One block's JSON as a tool name, the id to answer with, and the arguments the tool's schema checks. */
@@ -194,7 +199,11 @@ function readCall(json: unknown): RawCall | string {
 
 /** True when a reply holds anything to answer: Reiner's own calls, external ones, or blocks that did not parse. */
 export const hasToolCalls = (parsed: ParsedTools): boolean =>
-  parsed.calls.length + (parsed.external?.length ?? 0) + parsed.errors.length > 0;
+  parsed.calls.length +
+    (parsed.external?.length ?? 0) +
+    parsed.errors.length +
+    (parsed.answered?.length ?? 0) >
+  0;
 
 /**
  * The tool calls in a reply. `external` names the tools the host offers besides Reiner's own

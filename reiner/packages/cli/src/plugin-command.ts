@@ -4,7 +4,7 @@
  * @see {@link ../../../docs/architecture/plugins.md#adding-a-plugin | Plugins: adding a plugin}
  */
 
-import { addPlugin, packageFor, readAdded, setPluginEnabled, storeDir } from './plugin-store.ts';
+import { addPlugin, readAdded, setPluginEnabled, storeDir } from './plugin-store.ts';
 import { installedPlugins } from './plugins.ts';
 
 export const PLUGIN_USAGE = 'plugin [list | add <name or ./folder> | off <name> | on <name>]';
@@ -60,13 +60,12 @@ export async function runPluginCommand(
     }
   }
   const on = action === 'on';
-  if (!(await setPluginEnabled(name, on))) {
-    return [{ kind: 'error', text: `${packageFor(name)} was not added with /plugin add.` }];
-  }
+  const found = await setPluginEnabled(name, on);
+  if (!found) return [{ kind: 'error', text: `${name} was not added with /plugin add.` }];
   return [
     {
       kind: 'success',
-      text: `${packageFor(name)} is ${on ? 'on' : 'off (still installed)'}. Restart Reiner for it to take effect.`,
+      text: `${found} is ${on ? 'on' : 'off (still installed)'}. Restart Reiner for it to take effect.`,
     },
   ];
 }

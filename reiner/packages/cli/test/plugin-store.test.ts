@@ -30,12 +30,16 @@ const temp = () => {
 };
 
 /** A plugin package in a folder, exporting `plugin` (or something else when `broken`). */
-function pluginFolder(name: string, broken = false): string {
+function pluginFolder(name: string, broken = false, unscoped = false): string {
   const dir = path.join(temp(), name);
   mkdirSync(dir);
   writeFileSync(
     path.join(dir, 'package.json'),
-    JSON.stringify({ name: `@test/${name}`, type: 'module', exports: { '.': './index.js' } }),
+    JSON.stringify({
+      name: unscoped ? name : `@test/${name}`,
+      type: 'module',
+      exports: { '.': './index.js' },
+    }),
   );
   writeFileSync(
     path.join(dir, 'index.js'),
@@ -56,9 +60,17 @@ describe('plugins added on demand', () => {
     expect(await readAdded(store)).toMatchObject([{ package: '@test/echo', enabled: true }]);
     const loaded = await loadAdded(() => {}, store);
     expect(loaded.map((p) => p.id)).toEqual(['echo']);
-    expect(await setPluginEnabled('@test/echo', false, store)).toBe(true);
+    expect(await setPluginEnabled('@test/echo', false, store)).toBe('@test/echo');
     expect(await loadAdded(() => {}, store)).toEqual([]);
-    expect(await setPluginEnabled('@test/missing', true, store)).toBe(false);
+    expect(await setPluginEnabled('@test/missing', true, store)).toBeUndefined();
+  });
+
+  it('turns a folder plugin with an unscoped name off and on by that name', async () => {
+    const store = temp();
+    expect(await addPlugin(pluginFolder('my-plugin', false, true), store)).toBe('my-plugin');
+    expect(await setPluginEnabled('my-plugin', false, store)).toBe('my-plugin');
+    expect(await readAdded(store)).toMatchObject([{ package: 'my-plugin', enabled: false }]);
+    expect(await setPluginEnabled('my-plugin', true, store)).toBe('my-plugin');
   });
 
   it('reports a plugin that does not load and goes on without it', async () => {

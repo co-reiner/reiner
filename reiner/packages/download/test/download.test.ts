@@ -5,7 +5,7 @@
  * @see {@link ../../../docs/architecture/tool-protocol.md#downloading-files | Tool protocol: downloading files}
  */
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { PluginContext, PluginHost } from '@co-reiner/core';
@@ -180,6 +180,20 @@ describe('the download tool: a no, refusals and replacing', () => {
     );
     expect(t.asked).toHaveLength(0);
     expect(t.sent).toHaveLength(0);
+  });
+
+  it('stages in a private folder of its own, leaving nothing behind and touching no file already there', async () => {
+    const t = await setup();
+    await mkdir(path.join(t.root, 'docs'));
+    // A file where an older version staged its download: never written through or removed now.
+    await writeFile(path.join(t.root, 'docs', `a.doc.download-${process.pid}`), 'someone else');
+    await t.call({ url: 'https://example.com/a', path: 'docs/a.doc' });
+    await t.call({ url: 'https://example.com/missing', path: 'docs/b.doc' });
+    const left = await readdir(path.join(t.root, 'docs'));
+    expect(left.sort()).toEqual(['a.doc', `a.doc.download-${process.pid}`]);
+    expect(await readFile(path.join(t.root, 'docs', `a.doc.download-${process.pid}`), 'utf8')).toBe(
+      'someone else',
+    );
   });
 
   it('passes a server error back, and moves a replaced file to the recycle bin', async () => {

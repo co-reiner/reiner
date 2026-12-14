@@ -9,12 +9,12 @@ import {
   answerExternalCalls,
   answerSearchCall,
   answerTaskCall,
+  earlyAnswers,
   INVALID_CALL_ID,
   type ParsedTools,
   searchFilter,
   searchWhat,
   type ToolCall,
-  toolResult,
 } from '@co-reiner/core';
 import { promptFacts } from '../instructions.ts';
 import { packProject } from '../pack.ts';
@@ -84,10 +84,9 @@ async function runAll(
     chatId,
     filter: {},
   };
-  for (const error of parsed.errors) {
-    run.lines.push(toolResult(INVALID_CALL_ID, error));
-    run.summary.push(`Tool call not understood: ${error}`);
-  }
+  const early = earlyAnswers(parsed);
+  run.lines.push(...early.lines);
+  run.summary.push(...early.summary);
   if (parsed.calls.some((c) => c.tool === 'glob' || c.tool === 'grep')) await loadFilter(run);
   // The full pack first, so a `share_files` in the same reply knows whether it is attached.
   const whole = parsed.calls.filter((c) => c.tool === 'share_project');

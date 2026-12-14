@@ -8,9 +8,10 @@
 import type { PreparedPrompt, ToolRunOptions } from '../exchange.ts';
 import type { FileFilter } from '../transfer/share.ts';
 import { projectFileList } from '../transfer/share.ts';
+import { earlyAnswers } from './early.ts';
 import { answerExternalCalls } from './external.ts';
 import { listFolders } from './folders.ts';
-import { INVALID_CALL_ID, type ParsedTools, type ToolAnswer, type ToolCall, toolResult } from './protocol.ts';
+import { type ParsedTools, type ToolAnswer, type ToolCall, toolResult } from './protocol.ts';
 import { GLOB_LIMIT, GREP_LIMIT, globFiles, grepFiles, searchFilter } from './search.ts';
 
 export type SearchCall = Extract<ToolCall, { tool: 'glob' | 'grep' | 'list_files' | 'list_folders' }>;
@@ -175,12 +176,7 @@ export async function runSearchTools(
   parsed: ParsedTools,
   opts: SearchToolsOptions,
 ): Promise<{ prepared: PreparedPrompt; summary: string[] }> {
-  const lines: string[] = [];
-  const summary: string[] = [];
-  for (const error of parsed.errors) {
-    lines.push(toolResult(INVALID_CALL_ID, error));
-    summary.push(`Tool call not understood: ${error}`);
-  }
+  const { lines, summary } = earlyAnswers(parsed);
   let filter: FileFilter = {};
   let filterError: string | undefined;
   try {

@@ -117,6 +117,31 @@ export function withPack(s: TransferState, chatId: string, pack: PackResult, vie
   return { ...s, primary: { ...s.primary, [chatId]: { ...known, seen: view } } };
 }
 
+/**
+ * A refresh's part pack with files an earlier tool in the same reply already promised added to it, keeping
+ * the refresh's base and its list of deleted files: one message carries one pack, and what an earlier
+ * answer said was attached must still be in it.
+ */
+export function withPromised(
+  ctx: TransferContext,
+  s: TransferState,
+  chatId: string | undefined,
+  refresh: PackResult,
+  promised: string[],
+): Promise<PackResult> {
+  const base = chatId ? s.primary[chatId]?.made : undefined;
+  return packProject({
+    ...stopCheck(ctx),
+    root: ctx.host.root,
+    outDir: outgoingDir(ctx),
+    fileName: partPackName(projectName(ctx)),
+    files: [...new Set([...refresh.files, ...promised])],
+    deletedList: refresh.deleted,
+    ...(base ? { base } : {}),
+    index: false,
+  });
+}
+
 /** Some of the project's files as the part pack `<project>.part.zip.docx` (for chats without a full pack). */
 export function packPart(ctx: TransferContext, files: string[]): Promise<PackResult> {
   return packProject({

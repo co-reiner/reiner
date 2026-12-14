@@ -243,8 +243,10 @@ The plugin names the tool in the tools line once per chat, as the MCP plugin doe
 Built. `/tools` lists every tool the model may call: Reiner's own (`share_files`, `share_project`, `glob`,
 `grep`, `run_task`) and each plugin's (MCP servers' tools, `reiner__download`, `voice__speak` while voice
 mode is on), to tick. What is unticked is saved in the project's config as `tools.off` and takes effect
-from the next reply. A call to a turned-off tool is not run: it goes back to the model as an error, "grep
-is turned off by the user (/tools). Do without it, or ask the user to turn it on." (`cli/src/tui/tools-off.ts`).
+from the next reply. A call to a turned-off tool is not run: it is answered under the call's own id
+(`ParsedTools.answered`, sent by every exchange through `earlyAnswers`) with "grep is turned off by the user
+(/tools). Do without it, or ask the user to turn it on." (`cli/src/tui/tools-off.ts`), so the model gets an
+answer for every call it made.
 Plugins leave turned-off tools out of their tools lines (`toolsOff` in core), and Reiner's own answers
 never point at a turned-off tool: a large project's list says to use `list_files` pages only when
 `list_files` is on, and suggests `glob` only when `glob` is on (`HarnessContext.toolsOff`). Reiner's own tools are still

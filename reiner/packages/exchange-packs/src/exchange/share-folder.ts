@@ -61,7 +61,12 @@ export async function shareFolder(run: ToolRun, call: Call<'share_folder'>): Pro
     ]);
     return;
   }
-  const big = await overLimits(run.ctx, found.files, `the folder ${label}`);
+  // One message carries one pack: the limits are for everything it will hold, the files already attached in
+  // this reply included. A refused addition leaves the earlier pack as it is.
+  const earlier = run.pack?.files ?? [];
+  const combined = [...new Set([...earlier, ...found.files])];
+  const what = earlier.length ? `the folder ${label} with the files already attached` : `the folder ${label}`;
+  const big = await overLimits(run.ctx, combined, what);
   if (big) {
     answer(run, [big.model]);
     run.summary.push(`${run.who} asked for the folder ${label}${why}. ${big.user}`);
@@ -75,8 +80,7 @@ export async function shareFolder(run: ToolRun, call: Call<'share_folder'>): Pro
     return;
   }
   run.opts.onStatus?.(`Packing ${label}…`);
-  const earlier = run.pack?.files ?? [];
-  run.pack = await packPart(run.ctx, [...new Set([...earlier, ...found.files])]);
+  run.pack = await packPart(run.ctx, combined);
   const sent = run.pack.files.filter((f) => found.files.includes(f));
   answer(run, [
     `attached ${path.basename(run.pack.file)}, a pack with the folder ${label} (${plural(sent.length, 'file')}), paths relative to the project root. It is a ZIP archive whose name ends in .docx so it can be uploaded: unpack it as a ZIP.`,

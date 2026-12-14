@@ -24,9 +24,9 @@ export async function removeDraftAttachments(page: Page): Promise<void> {
   for (let i = 0; i < 10 && (await chips.count()) > 0; i++) await page.waitForTimeout(300);
 }
 
-/** A chip as read from the page: everything it says (its name, its remove button's label) and whether it is stored. */
-interface Chip {
-  text: string;
+/** A chip as read from the page: the file names it gives (its label, its remove button's) and whether it is stored. */
+export interface Chip {
+  names: string[];
   ready: boolean;
 }
 
@@ -43,23 +43,42 @@ const readChips = (page: Page, images: string[]): Promise<Chip[]> =>
         const remove = c.querySelector('button')?.getAttribute('aria-label') ?? '';
         const type = c.querySelector(kind)?.textContent?.trim() ?? '';
         const typed = type !== '' && !/upload|%/i.test(type) && !c.querySelector(busy) && !c.matches(busy);
-        return {
-          text: `${label} ${remove} ${c.textContent ?? ''}`,
-          ready: c.id.startsWith('SPO_') || images.includes(label) || typed,
-        };
+        // The file's whole name: the earlier chip's label, or the current chip's "Remove <name>" button.
+        const names = [label, remove.replace(/^Remove\s+/i, '')].filter(
+          (n) => n && !/^Remove attachment/i.test(n),
+        );
+        return { names, ready: c.id.startsWith('SPO_') || images.includes(label) || typed };
       }),
     { chip: S.ATTACHMENT, images, kind: S.ATTACHMENT_TYPE, busy: S.ATTACHMENT_BUSY },
   );
 
-/**
- * A file's name without its last extension. OneDrive renames a duplicate upload ("<name>.zip.docx" becomes
- * "<name>.zip 1.docx") and the current chip shows the name without its extension, so this is what is matched.
- */
-const stem = (name: string) => name.replace(/\.[^.]+$/, '');
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** How many of the files have a stored chip of their own, matched by name. */
-const storedCount = (chips: Chip[], names: string[]) =>
-  names.filter((n) => chips.some((c) => c.ready && c.text.includes(stem(n)))).length;
+/**
+ * True when a chip's name is this file's: exactly, or as OneDrive renames a duplicate upload ("<name>.zip.docx"
+ * becomes "<name>.zip 1.docx"). Whole names only, so report-summary.txt never stands for report.txt.
+ */
+export function namesFile(chipName: string, file: string): boolean {
+  const ext = /\.[^.]+$/.exec(file)?.[0] ?? '';
+  const stem = file.slice(0, file.length - ext.length);
+  return chipName === file || new RegExp(`^${escapeRegExp(stem)} \\d+${escapeRegExp(ext)}$`).test(chipName);
+}
+
+/**
+ * How many of the files have a stored chip of their own: each chip stands for one file at most, so two
+ * uploads of the same name need two chips.
+ */
+export function storedCount(chips: Chip[], files: string[]): number {
+  const used = new Set<number>();
+  let count = 0;
+  for (const file of files) {
+    const at = chips.findIndex((c, i) => c.ready && !used.has(i) && c.names.some((n) => namesFile(n, file)));
+    if (at === -1) continue;
+    used.add(at);
+    count++;
+  }
+  return count;
+}
 
 /** Copilot's failure wording in an alert; it also shows informational ones ("… will send a copy to OneDrive"). */
 async function refusal(page: Page): Promise<string | undefined> {

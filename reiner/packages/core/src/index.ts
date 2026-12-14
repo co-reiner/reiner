@@ -15,6 +15,7 @@ export * from './project.ts';
 export * from './state.ts';
 export * from './tools/blocks.ts';
 export * from './tools/descriptions.ts';
+export * from './tools/early.ts';
 export * from './tools/external.ts';
 export * from './tools/folders.ts';
 export * from './tools/protocol.ts';

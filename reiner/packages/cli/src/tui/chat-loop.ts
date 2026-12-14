@@ -187,7 +187,8 @@ export async function runChat(d: ChatDeps, start: ChatStart): Promise<void> {
  */
 async function runQuietCalls(d: ChatDeps, tools: ParsedTools, plugins: PluginTools): Promise<boolean> {
   const external = tools.external ?? [];
-  if (tools.calls.length || tools.errors.length || external.length === 0) return false;
+  if (tools.calls.length || tools.errors.length || tools.answered?.length || external.length === 0)
+    return false;
   if (!external.every((c) => plugins.quiet(c.tool))) return false;
   for (const c of external) {
     const answer = await plugins.call(c.tool, c.arguments);
