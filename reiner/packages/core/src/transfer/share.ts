@@ -79,9 +79,14 @@ async function ignoredByGit(root: string, files: string[]): Promise<Set<string>>
 export async function checkShareable(
   root: string,
   paths: string[],
-  opts: { skipIgnore?: boolean } = {},
+  /**
+   * `exclude`: the harness's "exclude" patterns: a path one matches is refused like an ignored file, so the
+   * setting keeps files out of everything sent, not only out of search.
+   */
+  opts: { skipIgnore?: boolean; exclude?: readonly string[] } = {},
 ): Promise<ShareCheck> {
   const base = await realpath(path.resolve(root));
+  const excluded = excludeTest(opts.exclude);
   const allowed: string[] = [];
   const refused: { path: string; reason: string }[] = [];
   /** The folder rule for one path: the normalised path when it passes, else the refusal. */
@@ -120,6 +125,7 @@ export async function checkShareable(
   const ignored = await ignoredByGit(root, candidates);
   for (const rel of candidates) {
     if (ignored.has(rel)) refused.push({ path: rel, reason: 'ignored by .gitignore' });
+    else if (excluded(rel)) refused.push({ path: rel, reason: 'left out by the "exclude" setting' });
     else allowed.push(rel);
   }
   return { allowed, refused };
@@ -202,8 +208,10 @@ export async function projectFileList(
   page?: number,
   /** Tools turned off (`tools.off`): the text never points at one of them. */
   off: readonly string[] = [],
+  /** The harness's "exclude" patterns: excluded files are not listed. */
+  exclude: readonly string[] = [],
 ): Promise<{ text: string; count: number; pages: number }> {
-  const paths = await shareableFiles(root);
+  const paths = await shareableFiles(root, { exclude: [...exclude] });
   const pages = Math.max(1, Math.ceil(paths.length / LIST_LIMIT));
   const count = paths.length;
   if (pages === 1) return { text: `The files of my project (${count}): ${paths.join(', ')}.`, count, pages };
@@ -222,4 +230,10 @@ export async function projectFileList(
   const next = page < pages ? ` Next: ${listCall(page + 1)}.` : ' This is the last page.';
   const text = `The files of my project, page ${page} of ${pages} (files ${n(from + 1)}–${n(from + listed.length)} of ${n(count)}): ${listed.join(', ')}.${next}`;
   return { text, count, pages };
+}
+
+/** A test for the "exclude" patterns: true for a path one of them matches (none: never). */
+export function excludeTest(patterns: readonly string[] = []): (path: string) => boolean {
+  const res = patterns.map(globToRegExp);
+  return (p) => res.some((re) => re.test(p));
 }

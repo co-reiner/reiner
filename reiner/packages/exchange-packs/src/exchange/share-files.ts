@@ -8,6 +8,7 @@ import path from 'node:path';
 import { shareableFiles } from '@co-reiner/core';
 import type { PackResult } from '../pack.ts';
 import { hasProject, packPart, partLine, refreshPrimary, withPromised } from './primary.ts';
+import { excludeOf } from './store.ts';
 import { answer, type Call, plural, refusedLine, type ToolRun } from './tool-run.ts';
 
 type Refused = { path: string; reason: string }[];
@@ -66,7 +67,7 @@ function inFullPack(run: ToolRun, pack: PackResult, wanted: string[], asked: str
  */
 async function fromProject(run: ToolRun, wanted: string[], asked: string): Promise<void> {
   run.opts.onStatus?.('Checking the project for changes…');
-  const inProject = new Set(await shareableFiles(run.ctx.host.root));
+  const inProject = new Set(await shareableFiles(run.ctx.host.root, { exclude: await excludeOf(run.ctx) }));
   const refused: Refused = wanted
     .filter((p) => !inProject.has(p))
     .map((p) => ({ path: p, reason: 'not in the project, or not shareable' }));

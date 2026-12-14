@@ -195,22 +195,25 @@ What to know before adding one:
 
 ## Search `include` and `exclude`
 
-Each harness's entry in `harnesses` can hold two lists of glob patterns for the model's `glob` and `grep` tools
+Each harness's entry in `harnesses` can hold two lists of glob patterns: `include` widens what the model's
+`glob` and `grep` tools search, and `exclude` keeps files out of everything Reiner sends or lists
 ([file-exchange.md](file-exchange.md#tools)). There is no slash command for them: edit `config.jsonc`
 (or the global config for every project). They are read on every tool call, so an edit counts at once.
 
 | Key | Effect |
 | --- | --- |
 | `include` | Adds back files git ignores, tracked or not, e.g. generated code. |
-| `exclude` | Hides files from both tools. Wins over `include` and over git. |
+| `exclude` | Keeps files out of everything: packs (`/pack`, `share_project`, `share_folder`, the full and part packs sent on their own), `share_files` (refused with the reason), quoted files, `list_files`, `list_folders`, `glob` and `grep`. Wins over `include` and over git. |
 
 - Patterns use the tools' glob syntax: `**` spans folders, `*` and `?` stay in one name, `{a,b}` and
   `[abc]` work, a pattern without `/` matches the name in any folder (`*.log`), and a trailing `/` means
   the whole folder (`fixtures/`). Paths are relative to the project root; case is ignored.
 - `include` never gets past the folder rule: nothing outside the project, in `.git/` or `.reiner/`, or
   reached through a link. Without git the tools list nothing at all.
-- They apply to `glob` and `grep` only. Packs (`/pack`, `share_project`) and `share_files` keep the plain
-  share rules, so a file found through `include` is searchable but not uploaded.
+- `include` applies to `glob` and `grep` only: packs and `share_files` keep the plain share rules, so a file
+  found through `include` is searchable but not uploaded. `exclude` applies everywhere; a change to an
+  excluded file never counts as a change of the project, so it does not make a chat's packs go again.
+  **Why everywhere:** a user who excluded a folder found its 67 files still going into packs.
 - New project configs get empty lists. If either key is not a list of strings, `glob` and `grep` are not
   run; the model is told the settings need fixing and the TUI shows the details.
 

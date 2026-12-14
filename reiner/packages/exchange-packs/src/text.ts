@@ -25,8 +25,12 @@ interface TextFile {
 }
 
 /** Read files the share rules allow. Binary files and very large ones are refused with the reason. */
-async function readShared(root: string, paths: string[]): Promise<{ files: TextFile[]; refused: Refusal[] }> {
-  const { allowed, refused } = await checkShareable(root, [...new Set(paths)]);
+async function readShared(
+  root: string,
+  paths: string[],
+  exclude: readonly string[] = [],
+): Promise<{ files: TextFile[]; refused: Refusal[] }> {
+  const { allowed, refused } = await checkShareable(root, [...new Set(paths)], { exclude });
   const files: TextFile[] = [];
   for (const rel of allowed) {
     const full = path.join(root, ...rel.split('/'));
@@ -75,8 +79,10 @@ export async function quoteFiles(
   paths: string[],
   limit: number,
   whole: number = limit,
+  /** The harness's "exclude" patterns: an excluded file is refused with the reason. */
+  exclude: readonly string[] = [],
 ): Promise<QuotedFiles> {
-  const { files, refused } = await readShared(root, paths);
+  const { files, refused } = await readShared(root, paths, exclude);
   const parts: string[] = [];
   const sent: string[] = [];
   const left: string[] = [];
@@ -115,11 +121,15 @@ export interface ProjectList {
 /**
  * The whole project for a message: its file list only, never its content, however small the project. The
  * model asks for the files it needs with `share_files`, so a message never spends its room on files the task
- * does not need. The list follows the share rules alone: the search settings (`include`, `exclude`) are for
- * `glob` and `grep`, so they neither hide a shareable file here nor list one `share_files` would refuse.
+ * does not need. The list follows the share rules and "exclude" (excluded files are never sent), not
+ * "include", which only widens `glob` and `grep`.
  */
-export async function projectList(root: string, off: readonly string[] = []): Promise<ProjectList> {
+export async function projectList(
+  root: string,
+  off: readonly string[] = [],
+  exclude: readonly string[] = [],
+): Promise<ProjectList> {
   // A large project's list is not cut short: the text says how to get it in pages with list_files.
-  const list = await projectFileList(root, undefined, off);
+  const list = await projectFileList(root, undefined, off, exclude);
   return { intro: `${list.text} Ask for the files you need with share_files.`, count: list.count };
 }

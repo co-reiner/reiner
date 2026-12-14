@@ -7,7 +7,7 @@
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { shareableFiles } from '@co-reiner/core';
-import { type TransferContext, toolsOff } from './store.ts';
+import { excludeOf, type TransferContext, toolsOff } from './store.ts';
 
 export const DEFAULT_MAX_FILES = 4000;
 export const DEFAULT_MAX_MB = 100;
@@ -67,7 +67,11 @@ async function sizeUpTo(root: string, files: string[], limit: number): Promise<n
 
 /** Why the whole project is too big to pack, for the model and for the user, or undefined when it fits. */
 export async function tooBig(ctx: TransferContext): Promise<{ model: string; user: string } | undefined> {
-  return overLimits(ctx, await shareableFiles(ctx.host.root), 'the project');
+  return overLimits(
+    ctx,
+    await shareableFiles(ctx.host.root, { exclude: await excludeOf(ctx) }),
+    'the project',
+  );
 }
 
 /**

@@ -5,7 +5,7 @@
  * @see {@link ../../../../docs/architecture/file-exchange.md#tools | File exchange: tools}
  */
 import { projectList, quotedLines, quoteFiles } from '../text.ts';
-import { textLimit, toolsOff } from './store.ts';
+import { excludeOf, textLimit, toolsOff } from './store.ts';
 import { answer, type Call, type ToolRun } from './tool-run.ts';
 
 /** What is left of this answer's limit for quoted files. */
@@ -27,7 +27,13 @@ export async function shareFilesText(run: ToolRun, call: Call<'share_files'>): P
     ? [...run.ledger]
     : (call.paths ?? []).map((p) => p.replace(/\\/g, '/').replace(/^\.\//, ''));
   run.opts.onStatus?.('Reading the files…');
-  const q = await quoteFiles(run.ctx.host.root, wanted, budget(run), textLimit(run.ctx));
+  const q = await quoteFiles(
+    run.ctx.host.root,
+    wanted,
+    budget(run),
+    textLimit(run.ctx),
+    await excludeOf(run.ctx),
+  );
   carry(run, q.text, q.sent);
   answer(run, quotedLines(q));
   const why = call.reason ? ` (${call.reason})` : '';
@@ -48,7 +54,7 @@ export async function shareProjectText(run: ToolRun, call: Call<'share_project'>
     return;
   }
   run.opts.onStatus?.('Reading the project…');
-  const project = await projectList(run.ctx.host.root, await toolsOff(run.ctx));
+  const project = await projectList(run.ctx.host.root, await toolsOff(run.ctx), await excludeOf(run.ctx));
   answer(run, [project.intro]);
   run.summary.push(`${run.who} asked for the whole project${why}. Sending its file list (${project.count}).`);
 }

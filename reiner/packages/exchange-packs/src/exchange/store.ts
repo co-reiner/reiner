@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { type ChatReply, type PreparedPrompt, readState, writeState } from '@co-reiner/core';
+import { type ChatReply, type PreparedPrompt, readState, searchFilter, writeState } from '@co-reiner/core';
 import {
   buildSections,
   type InstructionSection,
@@ -36,6 +36,18 @@ export interface PackHost {
   support: TransferSupport;
   /** Tools turned off (`tools.off`): what the model is told never names one. */
   toolsOff?(): Promise<string[]>;
+}
+
+/**
+ * The harness's "exclude" patterns, read fresh: excluded files are never packed, quoted or listed. A broken
+ * setting excludes nothing here (glob and grep report it to the user).
+ */
+export async function excludeOf(ctx: TransferContext): Promise<string[]> {
+  try {
+    return searchFilter(await ctx.host.settings()).exclude ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** The tools turned off, or none when the harness does not say. */

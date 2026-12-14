@@ -29,8 +29,10 @@ export interface Refusal {
 export async function readShared(
   root: string,
   paths: string[],
+  /** The harness's "exclude" patterns: an excluded file is refused with the reason, never sent. */
+  exclude: readonly string[] = [],
 ): Promise<{ files: SharedFile[]; refused: Refusal[] }> {
-  const { allowed, refused } = await checkShareable(root, [...new Set(paths)]);
+  const { allowed, refused } = await checkShareable(root, [...new Set(paths)], { exclude });
   const files: SharedFile[] = [];
   for (const rel of allowed) {
     const full = path.join(root, ...rel.split('/'));

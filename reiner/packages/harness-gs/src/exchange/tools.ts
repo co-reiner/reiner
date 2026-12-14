@@ -35,7 +35,7 @@ async function shareFiles(run: Run, call: Extract<ToolCall, { tool: 'share_files
   const wanted = call.all
     ? [...run.ctx.seen]
     : (call.paths ?? []).map((p) => p.replace(/\\/g, '/').replace(/^\.\//, ''));
-  const { files, refused } = await readShared(run.ctx.root, wanted);
+  const { files, refused } = await readShared(run.ctx.root, wanted, (await filterOf(run.ctx)).exclude);
   for (const f of files) run.files.set(f.path, f);
   const sent = files.length ? `${plural(files.length, 'file')} sent with this message` : 'nothing sent';
   run.lines.push(toolResult(call.callId, [`${sent}.`, ...refusedLine(refused)].join(' ')));
@@ -53,7 +53,7 @@ async function shareProject(run: Run, call: Extract<ToolCall, { tool: 'share_pro
     return;
   }
   const paths = await shareableFiles(run.ctx.root, await filterOf(run.ctx));
-  const { files } = await readShared(run.ctx.root, paths);
+  const { files } = await readShared(run.ctx.root, paths, (await filterOf(run.ctx)).exclude);
   // Quoted content has to fit a prompt; an upload takes far more. Too big: the list alone, to pick from.
   const fits = (await readMode(run.ctx)) === 'upload' || sizeOf(files) <= TEXT_LIMIT;
   if (fits) for (const f of files) run.files.set(f.path, f);

@@ -22,6 +22,7 @@ import { tooBig } from './limits.ts';
 import { shareFiles } from './share-files.ts';
 import { shareFolder } from './share-folder.ts';
 import {
+  excludeOf,
   outgoingDir,
   type PackPrepared,
   packNotes,
@@ -179,6 +180,7 @@ async function shareProject(run: ToolRun, call: Call<'share_project'>): Promise<
   run.opts.onStatus?.('Packing the project…');
   const pack = await packProject({
     ...stopCheck(run.ctx),
+    exclude: await excludeOf(run.ctx),
     root: run.ctx.host.root,
     outDir: outgoingDir(run.ctx),
     index: run.s.index,

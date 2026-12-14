@@ -186,15 +186,15 @@ command-line options win over both. Edits to harness settings count without a re
 
 **Every harness:**
 
-| Key            | Default | Effect                                                                                                                            |
-| -------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `include`      | `[]`    | Glob patterns for git-ignored files the `glob` and `grep` tools may search anyway, e.g. generated code.                           |
-| `exclude`      | `[]`    | Glob patterns for files those tools never search. Wins over `include` and over git.                                               |
-| `staleMinutes` | `10`    | Minutes a chat may be idle before its next prompt carries a full pack again.                                                      |
-| `packMaxFiles` | `4000`  | The most files `share_project` or `share_folder` packs; over it nothing is packed, and the model lists folders and files instead. |
-| `packMaxMB`    | `100`   | The most megabytes of files (before compression) `share_project` or `share_folder` packs.                                         |
+| Key            | Default | Effect                                                                                                                                                     |
+| -------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `include`      | `[]`    | Glob patterns for git-ignored files the `glob` and `grep` tools may search anyway, e.g. generated code.                                                    |
+| `exclude`      | `[]`    | Glob patterns for files Reiner never sends or lists: packs, `share_files`, `list_files`, `list_folders`, `glob`, `grep`. Wins over `include` and over git. |
+| `staleMinutes` | `10`    | Minutes a chat may be idle before its next prompt carries a full pack again.                                                                               |
+| `packMaxFiles` | `4000`  | The most files `share_project` or `share_folder` packs; over it nothing is packed, and the model lists folders and files instead.                          |
+| `packMaxMB`    | `100`   | The most megabytes of files (before compression) `share_project` or `share_folder` packs.                                                                  |
 
-`include` and `exclude` affect searching only: packs always follow git's ignore rules. Patterns are
+`include` affects searching only: packs never take a git-ignored file. `exclude` applies everywhere. Patterns are
 relative to the project root: `**` spans folders, `*` stays in one name, a pattern without `/` matches a
 name in any folder, and a trailing `/` means a whole folder.
 

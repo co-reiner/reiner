@@ -75,7 +75,7 @@ async function collect(ctx: ExchangeContext, reply: ChatReply, again = false): P
   }
   const needed = again ? [] : extractNeededFiles(reply.markdown);
   if (needed.length) {
-    const { files, refused } = await readShared(ctx.root, needed);
+    const { files, refused } = await readShared(ctx.root, needed, (await filterOf(ctx)).exclude);
     ctx.pending = [...new Set([...ctx.pending, ...files.map((f) => f.path)])];
     if (files.length) {
       notes.push(
@@ -104,7 +104,7 @@ export function createGsExchange(host: ExchangeHost): GsExchange {
       const parts: string[] = [];
       const notes: string[] = [];
       parts.push(text);
-      const { files, refused } = await readShared(ctx.root, ctx.pending);
+      const { files, refused } = await readShared(ctx.root, ctx.pending, (await filterOf(ctx)).exclude);
       const carried = await carry(ctx, files);
       if (carried.text) parts.push(carried.text);
       // AI mode keeps no instructions between conversations: each one's first prompt carries them.
@@ -135,7 +135,7 @@ export function createGsExchange(host: ExchangeHost): GsExchange {
     setMode: (mode) => writeState(ctx.stateDir, 'exchange', { mode }),
     async queue(args) {
       const paths = await expandPaths(ctx.root, args, await filterOf(ctx));
-      const { files, refused } = await readShared(ctx.root, paths);
+      const { files, refused } = await readShared(ctx.root, paths, (await filterOf(ctx)).exclude);
       ctx.pending = [...new Set([...ctx.pending, ...files.map((f) => f.path)])];
       return { queued: [...ctx.pending], refused };
     },

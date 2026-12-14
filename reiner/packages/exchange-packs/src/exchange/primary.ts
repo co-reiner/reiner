@@ -14,6 +14,7 @@ import {
   snapshotDigest,
 } from '../pack.ts';
 import {
+  excludeOf,
   outgoingDir,
   projectName,
   readTransferState,
@@ -57,7 +58,7 @@ export async function refreshPrimary(
   const s = await readTransferState(ctx);
   if (!chatId || !hasProject(s, chatId)) return undefined;
   const known = s.primary[chatId];
-  const now = await projectSnapshot(ctx.host.root);
+  const now = await projectSnapshot(ctx.host.root, await excludeOf(ctx));
   const view = snapshotDigest(now);
   const last = s.lastSent[chatId];
   const idle = last ? (Date.now() - Date.parse(last)) / 60_000 : Number.POSITIVE_INFINITY;
@@ -77,6 +78,7 @@ export async function refreshPrimary(
     );
   const pack = await packProject({
     ...stopCheck(ctx),
+    exclude: await excludeOf(ctx),
     root: ctx.host.root,
     outDir: outgoingDir(ctx),
     fileName: partPackName(projectName(ctx)),
@@ -95,6 +97,7 @@ async function full(ctx: TransferContext, s: TransferState, note: string): Promi
     outDir: outgoingDir(ctx),
     index: s.index,
     ...stopCheck(ctx),
+    exclude: await excludeOf(ctx),
   });
   return { pack, view: pack.digest ?? '', note };
 }
@@ -122,7 +125,7 @@ export function withPack(s: TransferState, chatId: string, pack: PackResult, vie
  * the refresh's base and its list of deleted files: one message carries one pack, and what an earlier
  * answer said was attached must still be in it.
  */
-export function withPromised(
+export async function withPromised(
   ctx: TransferContext,
   s: TransferState,
   chatId: string | undefined,
@@ -132,6 +135,7 @@ export function withPromised(
   const base = chatId ? s.primary[chatId]?.made : undefined;
   return packProject({
     ...stopCheck(ctx),
+    exclude: await excludeOf(ctx),
     root: ctx.host.root,
     outDir: outgoingDir(ctx),
     fileName: partPackName(projectName(ctx)),
@@ -143,9 +147,10 @@ export function withPromised(
 }
 
 /** Some of the project's files as the part pack `<project>.part.zip.docx` (for chats without a full pack). */
-export function packPart(ctx: TransferContext, files: string[]): Promise<PackResult> {
+export async function packPart(ctx: TransferContext, files: string[]): Promise<PackResult> {
   return packProject({
     ...stopCheck(ctx),
+    exclude: await excludeOf(ctx),
     root: ctx.host.root,
     outDir: outgoingDir(ctx),
     fileName: partPackName(projectName(ctx)),

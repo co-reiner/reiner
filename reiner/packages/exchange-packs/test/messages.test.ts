@@ -41,7 +41,7 @@ describe('the messages mode', () => {
     expect(next.prompt).not.toContain('The files of my project');
   });
 
-  it('lists by the share rules alone: the search settings neither hide nor add a file', async () => {
+  it('lists by the share rules and exclude: excluded files are left out, include adds nothing', async () => {
     const { session, root } = await setup(1, undefined, { textLimit: 10_000 });
     await writeFile(path.join(root, '.gitignore'), 'gen/\n');
     await mkdir(path.join(root, 'gen'));
@@ -52,7 +52,7 @@ describe('the messages mode', () => {
       JSON.stringify({ harnesses: { alpha: { include: ['gen/**'], exclude: ['*.min.js'] } } }),
     );
     const project = await exchangeOf(session).listProject();
-    expect(project.intro).toContain('a.min.js');
+    expect(project.intro).not.toContain('a.min.js');
     expect(project.intro).not.toContain('gen/out.txt');
   });
 

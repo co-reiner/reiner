@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { checkShareable, gitRepo, NO_GIT, Stopped } from '@co-reiner/core';
+import { checkShareable, excludeTest, gitRepo, NO_GIT, Stopped } from '@co-reiner/core';
 import { zipSync } from 'fflate';
 import { buildIndex } from './search-index.ts';
 
@@ -47,6 +47,11 @@ export interface PackOptions {
   base?: string;
   /** True once the user stopped the turn: packing ends between files with `Stopped`, writing nothing. */
   stopped?: () => boolean;
+  /**
+   * The harness's "exclude" patterns: excluded files stay out of the pack. A whole pack leaves them out
+   * silently; a file asked for by name is refused with the reason.
+   */
+  exclude?: readonly string[];
 }
 
 export interface PackResult {
@@ -119,10 +124,16 @@ async function projectFiles(root: string, changedOnly = false): Promise<string[]
 
 export type ProjectSnapshot = Record<string, string>;
 
-export async function projectSnapshot(root: string): Promise<ProjectSnapshot> {
+/** Each project file's size and time, to tell what changed; excluded files never count as a change. */
+export async function projectSnapshot(
+  root: string,
+  exclude: readonly string[] = [],
+): Promise<ProjectSnapshot> {
   const base = path.resolve(root);
   const snapshot: ProjectSnapshot = {};
+  const excluded = excludeTest(exclude);
   for (const file of [...new Set(await projectFiles(base))].sort()) {
+    if (excluded(file)) continue;
     const info = await stat(path.join(base, ...file.split('/'))).catch(() => undefined);
     if (info) snapshot[file] = `${info.size}:${info.mtimeMs}`;
   }
@@ -156,10 +167,14 @@ export async function packProject(opts: PackOptions): Promise<PackResult> {
   const fileName =
     opts.fileName ?? (whole ? `${packBaseName(root)}.zip.docx` : `${packBaseName(root)}.${stamp}.zip.docx`);
   // Taken before reading, so a file saved while packing counts as a change next time.
-  const snapshot = whole ? await projectSnapshot(root) : undefined;
+  const snapshot = whole ? await projectSnapshot(root, opts.exclude) : undefined;
   const digest = snapshot ? snapshotDigest(snapshot) : undefined;
   // Once each: git lists a file in a merge conflict once per stage, and a caller's list may repeat one.
-  const listed = [...new Set(opts.files ?? (await projectFiles(root, opts.changedOnly)))];
+  // A listing of the project leaves excluded files out silently; files asked for by name are checked below.
+  const excluded = excludeTest(opts.exclude);
+  const listed = [
+    ...new Set(opts.files ?? (await projectFiles(root, opts.changedOnly)).filter((f) => !excluded(f))),
+  ];
   const deleted: string[] = [...(opts.deletedList ?? [])];
   const present: string[] = [];
   for (const file of listed) {
@@ -168,7 +183,7 @@ export async function packProject(opts: PackOptions): Promise<PackResult> {
     if (!info && !opts.files) deleted.push(file);
     else present.push(file);
   }
-  const check = await checkShareable(root, present);
+  const check = await checkShareable(root, present, { ...(opts.exclude ? { exclude: opts.exclude } : {}) });
   // Esc while packing: stop between files, before anything is written.
   const halt = () => {
     if (opts.stopped?.()) throw new Stopped();

@@ -20,7 +20,7 @@ export type TaskCall = Extract<ToolCall, { tool: 'run_task' }>;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /**
- * Every file the share rules allow, by name; the search settings do not narrow it, as with /pack's list.
+ * Every file the share rules allow, less "exclude", by name, as with /pack's list ("include" does not widen it).
  * A folder that is not a git repository goes back as the answer, so the other calls of the round get theirs.
  */
 async function answerListFiles(
@@ -28,9 +28,10 @@ async function answerListFiles(
   page: number | undefined,
   who: string,
   off: readonly string[],
+  exclude: readonly string[],
 ): Promise<ToolAnswer> {
   try {
-    const list = await projectFileList(root, page, off);
+    const list = await projectFileList(root, page, off, exclude);
     const which = list.pages > 1 ? (page ? `, page ${page} of ${list.pages}` : `: ${list.pages} pages`) : '';
     return {
       lines: [list.text],
@@ -47,10 +48,11 @@ async function answerListFolders(
   root: string,
   call: Extract<SearchCall, { tool: 'list_folders' }>,
   who: string,
+  exclude: readonly string[],
 ): Promise<ToolAnswer> {
   const where = call.path || 'the project root';
   try {
-    const text = await listFolders(root, call.path, call.depth ?? 1);
+    const text = await listFolders(root, call.path, call.depth ?? 1, exclude);
     return { lines: [text], summary: `${who} listed the folders under ${where}.` };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
@@ -138,8 +140,10 @@ export function answerSearchCall(
   /** Tools turned off: an answer never points at one. */
   off: readonly string[] = [],
 ): Promise<ToolAnswer> {
-  if (call.tool === 'list_files') return answerListFiles(root, call.page, who, off);
-  if (call.tool === 'list_folders') return answerListFolders(root, call, who);
+  // The listings follow the share rules and "exclude", never "include" (that only widens search).
+  const exclude = filter.exclude ?? [];
+  if (call.tool === 'list_files') return answerListFiles(root, call.page, who, off, exclude);
+  if (call.tool === 'list_folders') return answerListFolders(root, call, who, exclude);
   return call.tool === 'glob' ? answerGlob(root, call, filter, who) : answerGrep(root, call, filter, who);
 }
 

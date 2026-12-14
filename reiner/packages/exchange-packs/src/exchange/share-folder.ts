@@ -9,7 +9,7 @@ import path from 'node:path';
 import { folderOf, shareableFiles } from '@co-reiner/core';
 import { instead, overLimits } from './limits.ts';
 import { packPart } from './primary.ts';
-import { sendsText } from './store.ts';
+import { excludeOf, sendsText } from './store.ts';
 import { answer, type Call, plural, refusedLine, type ToolRun } from './tool-run.ts';
 
 /** The tools to point at when the folder does not go: the listing and search ones. */
@@ -24,7 +24,9 @@ async function folderFiles(run: ToolRun, raw: string): Promise<{ folder: string;
     return e instanceof Error ? e.message : String(e);
   }
   const prefix = folder ? `${folder}/` : '';
-  const files = (await shareableFiles(run.ctx.host.root)).filter((f) => f.startsWith(prefix));
+  const files = (await shareableFiles(run.ctx.host.root, { exclude: await excludeOf(run.ctx) })).filter((f) =>
+    f.startsWith(prefix),
+  );
   if (files.length === 0)
     return `no folder ${folder || '.'} with files that may be shared (git ignores some files, and secrets are never sent).`;
   return { folder, files };

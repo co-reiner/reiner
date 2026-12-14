@@ -129,8 +129,9 @@ OneDrive, or an organisation that blocks them). It is the one mode that also cha
   the message says how many files and pages there are and how to get each page with `list_files`
   (`projectFileList` in core). **Why:** a list that ended "and 16543 more (find them with glob)" looked
   whole enough that the model went on without the rest. The list follows the
-  share rules alone, not the search settings (`include`, `exclude` are for `glob` and `grep`), so it never
-  hides a shareable file nor names one `share_files` would refuse. `share_files` quotes
+  share rules and the harness's `exclude` (`include` only widens `glob` and `grep`), so it never names a
+  file `share_files` would refuse. `exclude` also keeps files out of every pack and of the change snapshot
+  (`excludeOf` in `exchange/store.ts`). `share_files` quotes
   the files asked for, each under its path (`File PATH:` and a fence longer than any run of backticks in
   the file), and in this mode the model may ask for any file the share rules allow, since it may only have
   seen the list. `share_project` sends the same list as `/pack`, after a y/N. Files that do not fit what

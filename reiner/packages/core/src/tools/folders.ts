@@ -22,10 +22,18 @@ export function folderOf(raw: string | undefined): string {
 }
 
 /** The folders under `path` (the root when empty), `depth` levels down, with their file counts. */
-export async function listFolders(root: string, path?: string, depth = 1): Promise<string> {
+export async function listFolders(
+  root: string,
+  path?: string,
+  depth = 1,
+  /** The harness's "exclude" patterns: excluded files are not counted, and folders holding only them not named. */
+  exclude: readonly string[] = [],
+): Promise<string> {
   const start = folderOf(path);
   const prefix = start ? `${start}/` : '';
-  const files = (await shareableFiles(root)).filter((f) => !prefix || f.startsWith(prefix));
+  const files = (await shareableFiles(root, { exclude: [...exclude] })).filter(
+    (f) => !prefix || f.startsWith(prefix),
+  );
   const where = start || 'the project root';
   if (start && files.length === 0) return `No folder ${start} with files in the project.`;
   const counts = new Map<string, number>();

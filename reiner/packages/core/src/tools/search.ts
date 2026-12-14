@@ -4,7 +4,8 @@
  * files gives the same empty answer as one that matches nothing.
  *
  * The user can adjust that list per harness in `.reiner/config.jsonc` (`harnesses.<id>.include` and
- * `exclude`, see `searchFilter`). Packs and `share_files` do not read these settings.
+ * `exclude`, see `searchFilter`). `exclude` also keeps files out of packs, sharing and the listings;
+ * `include` is for these two tools only.
  * @see {@link ../../../../docs/architecture/file-exchange.md#tools | File exchange: tools}
  * @see {@link ../../../../docs/architecture/project-config.md#search-include-and-exclude | Project configuration: search include and exclude}
  */

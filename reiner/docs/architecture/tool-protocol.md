@@ -334,8 +334,8 @@ before its files arrive tends to answer at once, without them.
 | `run_command` | `command`, `cwd`, `timeout` | anything | ask | proposed, and not planned next: `run_task` covers tests and linting without letting the model choose a command |
 | `fetch_url` | `url` | network | ask | proposed |
 
-`list_files` names every file the share rules allow, the same list the `messages` mode's `/pack` sends; the
-search settings do not narrow it. Up to 400 files come in one answer. A larger project is never listed cut
+`list_files` names every file the share rules allow, less the harness's `exclude`, the same list the
+`messages` mode's `/pack` sends; `include` does not widen it. Up to 400 files come in one answer. A larger project is never listed cut
 short: without `page`, the answer says how many files and pages there are and gives the call for page 1;
 each page says which it is (`page 2 of 42, files 401–800 of 16,943`) and gives the call for the next
 (`core/src/transfer/share.ts`, `projectFileList`).
