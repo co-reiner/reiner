@@ -65,6 +65,7 @@ export function createCopilotModule(ctx: HarnessContext): ChatHarness {
     displayName,
     settings: async () => (await ctx.readSettings?.()) ?? ctx.settings,
     support: transfer,
+    toolsOff: async () => (await ctx.toolsOff?.()) ?? [],
   });
   const remembered = <T>(name: string) => readState<T>(ctx.stateDir, name);
 

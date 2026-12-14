@@ -11,6 +11,7 @@ import type { Question } from './command-api.ts';
 import { SignInBadge } from './EntryView.tsx';
 import { PromptInput } from './PromptInput.tsx';
 import { groupItems, type PickQuestion } from './pick.ts';
+import { toolPlugins } from './plugin-host.ts';
 import type { Suggestion } from './suggestions.ts';
 
 const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
@@ -77,7 +78,11 @@ export function QuestionBox({ question }: { question: Question }) {
         <Text color="yellow">? </Text>
         {question.text}{' '}
         <Text color="gray">
-          {question.kind === 'text' ? '(type below · Enter sends · Esc for none)' : '(y/N)'}
+          {question.kind === 'text'
+            ? '(type below · Enter sends · Esc for none)'
+            : question.always
+              ? '(y/N · a always)'
+              : '(y/N)'}
         </Text>
       </Text>
     </Box>
@@ -110,11 +115,14 @@ export interface StatusInfo {
   openChat: ChatInfo | undefined;
 }
 
-/** What each plugin says about itself in a few words (yellow when it needs attention); nothing when silent. */
+/**
+ * What each plugin says about itself in a few words (yellow when it needs attention); nothing when silent,
+ * and nothing on a harness that takes no plugin tools, where a badge would advertise tools not offered.
+ */
 function PluginBadges({ session }: { session: Session }) {
   return (
     <>
-      {session.plugins.map((p) => {
+      {toolPlugins(session).map((p) => {
         const status = p.session.status();
         if (!status) return null;
         return (

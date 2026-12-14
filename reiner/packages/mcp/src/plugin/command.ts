@@ -5,9 +5,15 @@
  * @see {@link ../../../../docs/architecture/plugins.md | Plugins}
  * @see {@link ../../../../docs/architecture/project-config.md#mcp-servers | Project configuration: MCP servers}
  */
-import { type PluginCommand, type PluginCommandHost, setConfigValue } from '@co-reiner/core';
+import {
+  addConfigDefaults,
+  type PluginCommand,
+  type PluginCommandHost,
+  setConfigValue,
+} from '@co-reiner/core';
 import { type McpConfig, McpToolDetail } from '../config.ts';
 import type { McpHub } from '../hub.ts';
+import { mcpDefaults } from './defaults.ts';
 import type { McpSession } from './session.ts';
 import { toolsTree } from './tree.ts';
 
@@ -17,7 +23,7 @@ function report(hub: McpHub, config: McpConfig): string {
   for (const s of hub.status()) {
     const state =
       s.state === 'connected'
-        ? `connected, ${s.tools} tools`
+        ? [`connected, ${s.tools} tools`, ...(s.notes ?? [])].join('; ')
         : s.state === 'disabled'
           ? 'off'
           : `failed: ${s.error}`;
@@ -57,6 +63,18 @@ async function detail(s: McpSession, host: PluginCommandHost, value: string | un
   });
 }
 
+/** `/mcp init`: the MCP settings into the project's config; ones already set stay. */
+async function init(s: McpSession, host: PluginCommandHost): Promise<void> {
+  const file = s.ctx.configFile;
+  const added = await addConfigDefaults(file, ['mcp'], mcpDefaults(await s.ctx.readConfig()));
+  host.print({
+    kind: added.length ? 'success' : 'info',
+    text: added.length
+      ? `Added the MCP settings to ${file} (${added.join(', ')}), each with a comment; add servers there.`
+      : `The MCP settings are already in ${file}.`,
+  });
+}
+
 /** `/mcp` and `/mcp reload`: the servers and their tools, started (or restarted) first. */
 async function show(s: McpSession, host: PluginCommandHost, reload: boolean): Promise<void> {
   const config = await s.config();
@@ -80,12 +98,13 @@ async function show(s: McpSession, host: PluginCommandHost, reload: boolean): Pr
 
 export const mcpCommand: PluginCommand = {
   name: 'mcp',
-  args: '[tools | reload | detail [names|arguments]]',
+  args: '[tools | reload | detail [names|arguments] | init]',
   choices: () => [
     { value: 'tools', detail: 'tick the servers and tools offered to the model' },
     { value: 'reload', detail: 'restart the servers from the config' },
     { value: 'detail names', detail: 'the prompt names the tools; the model looks up the rest' },
     { value: 'detail arguments', detail: 'the prompt names the tools and their arguments' },
+    { value: 'init', detail: "write the MCP settings, with comments, into this project's config" },
   ],
   description:
     'Show the MCP servers and their tools (tools picks them, reload restarts, detail sets the line)',
@@ -94,6 +113,7 @@ export const mcpCommand: PluginCommand = {
     const s = session as McpSession;
     if (args[0] === 'detail') return detail(s, host, args[1]);
     if (args[0] === 'tools') return toolsTree(s, host);
+    if (args[0] === 'init') return init(s, host);
     return show(s, host, args[0] === 'reload');
   },
 };

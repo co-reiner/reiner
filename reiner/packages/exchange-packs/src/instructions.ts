@@ -157,6 +157,7 @@ export function buildSections(opts: SectionOptions): InstructionSection[] {
         '',
         '- `share_files` with `paths` (a list) or `all` set to true: I send those files again with their current content.',
         '- `share_project`: I send the whole project in a new archive.',
+        '- `share_folder` with `path` (a folder): I send that folder in an archive, with paths relative to the project root.',
         ...SEARCH_TOOLS_TEXT,
       ].join('\n'),
     },

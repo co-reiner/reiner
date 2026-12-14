@@ -222,6 +222,6 @@ describe('tool call shape and answers', () => {
     const bad = extractToolCalls(
       ['```reiner-tool', '{"type":"function_call","name":"toString","arguments":{}}', '```'].join(nl),
     );
-    expect(bad.errors[0]).toContain('available: share_files, share_project, glob, grep');
+    expect(bad.errors[0]).toContain('available: share_files, share_project, share_folder, glob, grep');
   });
 });

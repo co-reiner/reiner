@@ -5,12 +5,12 @@
  * @see {@link ../../../../docs/architecture/tool-protocol.md#who-answers-a-call | Tool protocol: who answers a call}
  */
 import {
-  answerExternalCalls,
   answerSearchCall,
   answerTaskCall,
-  INVALID_CALL_ID,
+  earlyAnswers,
   type ParsedTools,
   type PreparedPrompt,
+  searchWhat,
   shareableFiles,
   type ToolCall,
   type ToolRunOptions,
@@ -35,7 +35,7 @@ async function shareFiles(run: Run, call: Extract<ToolCall, { tool: 'share_files
   const wanted = call.all
     ? [...run.ctx.seen]
     : (call.paths ?? []).map((p) => p.replace(/\\/g, '/').replace(/^\.\//, ''));
-  const { files, refused } = await readShared(run.ctx.root, wanted);
+  const { files, refused } = await readShared(run.ctx.root, wanted, (await filterOf(run.ctx)).exclude);
   for (const f of files) run.files.set(f.path, f);
   const sent = files.length ? `${plural(files.length, 'file')} sent with this message` : 'nothing sent';
   run.lines.push(toolResult(call.callId, [`${sent}.`, ...refusedLine(refused)].join(' ')));
@@ -53,7 +53,7 @@ async function shareProject(run: Run, call: Extract<ToolCall, { tool: 'share_pro
     return;
   }
   const paths = await shareableFiles(run.ctx.root, await filterOf(run.ctx));
-  const { files } = await readShared(run.ctx.root, paths);
+  const { files } = await readShared(run.ctx.root, paths, (await filterOf(run.ctx)).exclude);
   // Quoted content has to fit a prompt; an upload takes far more. Too big: the list alone, to pick from.
   const fits = (await readMode(run.ctx)) === 'upload' || sizeOf(files) <= TEXT_LIMIT;
   if (fits) for (const f of files) run.files.set(f.path, f);
@@ -73,29 +73,33 @@ export async function answerCalls(
 ): Promise<{ prepared: PreparedPrompt; summary: string[] }> {
   const run: Run = { ctx, opts, lines: [], summary: [], files: new Map() };
   const who = ctx.displayName;
-  for (const error of parsed.errors) {
-    run.lines.push(toolResult(INVALID_CALL_ID, error));
-    run.summary.push(`Tool call not understood: ${error}`);
-  }
+  const early = earlyAnswers(parsed);
+  run.lines.push(...early.lines);
+  run.summary.push(...early.summary);
   const filter = await filterOf(ctx);
   for (const call of parsed.calls) {
     if (call.tool === 'share_files') await shareFiles(run, call);
-    else if (call.tool === 'share_project') await shareProject(run, call);
+    else if (call.tool === 'share_folder') {
+      // This exchange sends files one by one, never in a pack.
+      run.lines.push(
+        toolResult(call.callId, 'share_folder is not available here: ask for the files with share_files.'),
+      );
+      run.summary.push(`${ctx.displayName} asked for the folder ${call.path}: not available here.`);
+    } else if (call.tool === 'share_project') await shareProject(run, call);
     else {
       if (call.tool !== 'run_task') {
-        opts.onStatus?.(call.tool === 'glob' ? `Listing ${call.pattern}…` : `Searching for ${call.pattern}…`);
+        opts.onStatus?.(
+          call.tool === 'grep' ? `Searching for ${call.pattern}…` : `Listing ${searchWhat(call)}…`,
+        );
       }
       const answer =
         call.tool === 'run_task'
           ? await answerTaskCall(call, opts, who)
-          : await answerSearchCall(ctx.root, call, filter, who);
+          : await answerSearchCall(ctx.root, call, filter, who, (await ctx.toolsOff?.()) ?? []);
       run.lines.push(toolResult(call.callId, answer.lines.join('\n')));
       run.summary.push(answer.summary);
     }
   }
-  const external = await answerExternalCalls(parsed.external ?? [], opts, who);
-  run.lines.push(...external.lines);
-  run.summary.push(...external.summary);
   let carried = { text: '', attachments: [] as string[] };
   try {
     carried = await carry(ctx, [...run.files.values()]);
@@ -110,6 +114,5 @@ export async function answerCalls(
   const prompt = [...run.lines, ...(carried.text ? ['', carried.text, ''] : []), 'Continue the task.'].join(
     '\n',
   );
-  const attachments = [...carried.attachments, ...external.attachments];
-  return { prepared: { prompt, attachments }, summary: run.summary };
+  return { prepared: { prompt, attachments: carried.attachments }, summary: run.summary };
 }

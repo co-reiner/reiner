@@ -1,6 +1,6 @@
 # Project configuration and the `.reiner/` folder
 
-Status: **Proposed** (2026-11-07)
+Status: **Proposed**
 
 Everything Reiner needs for a project lives in `.reiner/` at the project root, including the browser
 profile. Delete the folder and the project is back to a clean state.
@@ -32,8 +32,9 @@ profile. Delete the folder and the project is back to a clean state.
 Project config overrides global config, and CLI flags override both.
 
 The project root is the nearest folder, from where Reiner starts upwards, that has a `.reiner/` folder;
-with none, the start folder. The home folder is skipped on the way up (2026-11-11): its `.reiner/` is
-this global one, and counting it would make the home folder the project of every new folder below it. The
+with none, the start folder. The home folder is skipped on the way up: its `.reiner/` is this global one
+(with the plugins added on demand), and counting it would make the home folder the project of every new
+folder below it. The search stops at the home folder, since nothing above it is the user's project. The
 home folder is still a project when Reiner is started in it.
 
 ## Example `config.jsonc`
@@ -72,6 +73,9 @@ home folder is still a project when Reiner is started in it.
 
 `permissions` is planned (M3), not read yet.
 
+`tools.off` lists the tools the model may not call, by name (`/tools` sets it): calls to them are refused
+([turning tools off](tool-protocol.md#turning-tools-off)).
+
 `toolRounds` is how many tool rounds in a row may follow one prompt: each round answers
 the model's calls and sends the answer. At the limit Reiner stops and says so; `/continue` carries on
 from the last reply with a fresh count. It can be in the global config too, and `/rounds <n>` saves it in
@@ -92,11 +96,12 @@ an edit counts without restarting:
 | Key | Default | Effect |
 | --- | --- | --- |
 | `include`, `exclude` | `[]` | Search patterns for the `glob` and `grep` tools (next section). |
+| `packMaxFiles`, `packMaxMB` | `4000`, `100` | The most files, and megabytes of files before compression, `share_project` packs; over either it is refused and the model is pointed at `list_folders` and `list_files` ([pack tools](../../packages/exchange-packs/docs/packs.md#pack-tools)). |
 | `staleMinutes` | `10` | Minutes a chat may be idle before its next prompt carries a full pack again, in case the harness's sandbox dropped its files ([keeping the project current](../../packages/exchange-packs/docs/packs.md#keeping-the-project-current)). |
 
 ## Tasks
 
-Built (2026-11-12). `tasks` names commands of the project that Reiner may run: its tests, its linter, its
+Built. `tasks` names commands of the project that Reiner may run: its tests, its linter, its
 type check. A task is a command line, or an object with options:
 
 | Key | Default | Meaning |
@@ -128,6 +133,18 @@ Why it is safe to switch on:
 
 What it does not do: it does not isolate the run. A task has your user's access to the machine, as it
 does when you run it yourself.
+
+## Plugin defaults
+
+Built. A plugin may write its settings into the project's config so people find and change them there
+(`addConfigDefaults` in `core/src/config-defaults.ts`). `reiner init` does it for every plugin that has
+`defaults` ([plugins](plugins.md#the-contract)); for a project that already exists, `/mcp init` writes the
+MCP block (`toolDetail`, and an empty `servers` with an example server in its comment) and `/voice install`
+the voice block. A comment may run over several lines. Only
+settings the block does not have yet go in, each with a `//` comment line above it; what the user set, and
+their comments, stay, and a block setting already there gets only its missing keys. It creates the file and
+the block when needed and reports what it added. **Why only missing ones:** the file is the user's; a
+plugin fills gaps and never changes a value.
 
 ## MCP servers
 
@@ -164,7 +181,8 @@ tool as `<server>__<tool>` (`figma__get_metadata`), so a name has no `_`.
 
 `mcp.toolDetail` (beside `servers`) says what the once-per-chat prompt line gives for each tool:
 `"names"` (the default; the model looks a tool up with `reiner__describe_tool` when it needs more) or
-`"arguments"` (names and argument names). `/mcp detail names|arguments` sets it in the project's config
+`"arguments"` (names and argument names). `/mcp detail names|arguments` sets it in the project's config,
+and `/mcp init` writes both settings with comments ([plugin defaults](#plugin-defaults))
 ([tool-protocol.md](tool-protocol.md#external-tools-mcp)).
 
 What to know before adding one:
@@ -177,22 +195,25 @@ What to know before adding one:
 
 ## Search `include` and `exclude`
 
-Each harness's entry in `harnesses` can hold two lists of glob patterns for the model's `glob` and `grep` tools
+Each harness's entry in `harnesses` can hold two lists of glob patterns: `include` widens what the model's
+`glob` and `grep` tools search, and `exclude` keeps files out of everything Reiner sends or lists
 ([file-exchange.md](file-exchange.md#tools)). There is no slash command for them: edit `config.jsonc`
 (or the global config for every project). They are read on every tool call, so an edit counts at once.
 
 | Key | Effect |
 | --- | --- |
 | `include` | Adds back files git ignores, tracked or not, e.g. generated code. |
-| `exclude` | Hides files from both tools. Wins over `include` and over git. |
+| `exclude` | Keeps files out of everything: packs (`/pack`, `share_project`, `share_folder`, the full and part packs sent on their own), `share_files` (refused with the reason), quoted files, `list_files`, `list_folders`, `glob` and `grep`. Wins over `include` and over git. |
 
 - Patterns use the tools' glob syntax: `**` spans folders, `*` and `?` stay in one name, `{a,b}` and
   `[abc]` work, a pattern without `/` matches the name in any folder (`*.log`), and a trailing `/` means
   the whole folder (`fixtures/`). Paths are relative to the project root; case is ignored.
 - `include` never gets past the folder rule: nothing outside the project, in `.git/` or `.reiner/`, or
   reached through a link. Without git the tools list nothing at all.
-- They apply to `glob` and `grep` only. Packs (`/pack`, `share_project`) and `share_files` keep the plain
-  share rules, so a file found through `include` is searchable but not uploaded.
+- `include` applies to `glob` and `grep` only: packs and `share_files` keep the plain share rules, so a file
+  found through `include` is searchable but not uploaded. `exclude` applies everywhere; a change to an
+  excluded file never counts as a change of the project, so it does not make a chat's packs go again.
+  **Why everywhere:** a user who excluded a folder found its 67 files still going into packs.
 - New project configs get empty lists. If either key is not a list of strings, `glob` and `grep` are not
   run; the model is told the settings need fixing and the TUI shows the details.
 
@@ -208,7 +229,7 @@ Each harness's entry in `harnesses` can hold two lists of glob patterns for the 
 - **`.git/info/exclude`**: on first run in a project whose root is a git checkout, if `.reiner/` is not
   ignored, Reiner adds it there (local, not committed) and tells the user, so the whole folder stays out
   by default. A linked worktree or a submodule has a `.git` file, not a folder; Reiner follows it to the
-  repository's own `info/exclude` (2026-11-11). A project in a sub-folder of a larger repository gets no
+  repository's own `info/exclude`. A project in a sub-folder of a larger repository gets no
   exclude entry, only the `.reiner/.gitignore` above.
 
 Reiner never edits the project's own `.gitignore` without asking.

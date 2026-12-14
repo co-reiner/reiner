@@ -69,8 +69,12 @@ pnpm add -g @co-reiner/reiner
 or `pnpm add -g co-reiner`). Either way the command is `reiner`.
 
 This package brings the CLI ([`@co-reiner/cli`](https://www.npmjs.com/package/@co-reiner/cli))
-together with its harnesses, today [`@co-reiner/harness-ms`](https://www.npmjs.com/package/@co-reiner/harness-ms)
-for Microsoft 365 Copilot. The CLI on its own has no harness and is only useful for building on.
+together with its harnesses, [`@co-reiner/harness-ms`](https://www.npmjs.com/package/@co-reiner/harness-ms)
+for Microsoft 365 Copilot and the experimental
+[`@co-reiner/harness-gs`](https://www.npmjs.com/package/@co-reiner/harness-gs) for Google Search's AI
+mode, and with two plugins: MCP servers ([`@co-reiner/mcp`](https://www.npmjs.com/package/@co-reiner/mcp))
+and the download tool ([`@co-reiner/download`](https://www.npmjs.com/package/@co-reiner/download)). The
+CLI on its own has no harness and is only useful for building on.
 
 ## Harnesses
 
@@ -99,18 +103,21 @@ steps.
 **In the terminal UI:** type a prompt and press `Enter` (the prompt is a single line). `Esc` stops the turn: a reply that is still being written, or a prompt that has not been sent yet. Typing `/` lists the commands, with suggestions for
 their arguments.
 
-| Command                        | Does                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------ |
-| `/help`                        | Lists every command.                                                                 |
-| `/harness [id]`                | Lists harnesses, or switches and makes it the project's default.                     |
-| `/status [--check]`            | Shows the project, harness, browser and sign-in.                                     |
-| `/browser show\|hide`          | Shows the browser window, or runs it in the background.                              |
-| `/mcp [reload]`                | Lists your MCP servers and their tools; `reload` restarts them.                      |
-| `/mcp tools`                   | Ticks which MCP servers and tools the model is offered (a tree).                     |
-| `/mcp detail names\|arguments` | Sets whether the model is told tool names only, or arguments too.                    |
-| `/continue`                    | Picks up the chat's last reply again: answers its tool calls, or offers its changes. |
-| `/rounds [n]`                  | Shows or sets how many tool rounds may follow one prompt (default 5).                |
-| `/clear`, `/exit`              | Clears the screen; quits.                                                            |
+| Command                        | Does                                                                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `/help`                        | Lists every command.                                                                                                              |
+| `/harness [id]`                | Lists harnesses, or switches and makes it the project's default.                                                                  |
+| `/status [--check]`            | Shows the project, harness, browser and sign-in.                                                                                  |
+| `/browser show\|hide`          | Shows the browser window, or runs it in the background.                                                                           |
+| `/mcp [reload]`                | Lists your MCP servers and their tools; `reload` restarts them.                                                                   |
+| `/mcp tools`                   | Ticks which MCP servers and tools the model is offered (a tree).                                                                  |
+| `/mcp detail names\|arguments` | Sets whether the model is told tool names only, or arguments too.                                                                 |
+| `/mcp init`                    | Writes the MCP settings, with comments and an example server, into the project's config. `reiner init` does it for a new project. |
+| `/continue`                    | Picks up the chat's last reply again: answers its tool calls, or offers its changes.                                              |
+| `/rounds [n]`                  | Shows or sets how many tool rounds may follow one prompt (default 5).                                                             |
+| `/tools`                       | Ticks which tools the model may call: Reiner's own and the plugins'. Unticked ones are refused.                                   |
+| `/plugin [add <name>]`         | Lists the plugins, or adds one on demand, e.g. `/plugin add voice`.                                                               |
+| `/clear`, `/exit`              | Clears the screen; quits.                                                                                                         |
 
 Each harness adds its own commands (sign-in, chats, models, file exchange), listed first in `/help`. For
 Microsoft 365 Copilot they are in [its README](https://www.npmjs.com/package/@co-reiner/harness-ms#commands).
@@ -119,11 +126,17 @@ Microsoft 365 Copilot they are in [its README](https://www.npmjs.com/package/@co
 
 - `reiner -p "<prompt>"` sends one prompt and prints the reply as Markdown (`--new-chat` starts a chat
   first).
-- `reiner <command> [args]` runs any command once, including the harness's, for example `reiner login` or
-  `reiner chats --json` with Copilot. Questions that need a "y" are answered "no" when nothing can type, so
+- `reiner <command> [args]` runs one of the active harness's commands once, for example `reiner login` or
+  `reiner chats --json` with Copilot. Reiner's global slash commands (`/tools`, `/rounds`, `/continue`
+  and the others in the table above) run in the TUI only, apart from the shell commands listed below. Questions that need a "y" are answered "no" when nothing can type, so
   those operations are declined. Other commands still do their normal work, such as signing in, sending a
   prompt or uploading packs.
 - `reiner init`, `reiner harness [id]` and `reiner status [--check]` set up and inspect the project.
+- `reiner plugin add <name>` adds a plugin, the same as `/plugin add`. A name always means an npm package
+  (`voice` is `@co-reiner/voice`), even when a folder of that name is in the current one; a plugin in a
+  local folder is written as a path, e.g. `/plugin add ./my-plugin`. **Voice mode** is one: talk with
+  the model in a room, with speech handled on your computer. See
+  [`@co-reiner/voice`](https://www.npmjs.com/package/@co-reiner/voice).
 - Options for any run, before or after the command: `--harness <id>`, `--show-browser`, `--hide-browser`,
   and `--keep-browser` (keep a one-shot command's window open).
 
@@ -145,7 +158,9 @@ How a harness takes files (packs, reply modes, cloud storage) is in its README; 
   nothing changes. Files the model overwrites are not backed up, so keep your work committed.
 - **Tools:** the model can ask Reiner for `glob` and `grep` over the same files a pack could hold (plus
   git-ignored files you `include`). Their results go to the model without asking. It can also ask for
-  files again with `share_files`, and for the whole project with `share_project` (after you approve).
+  files again with `share_files`, for one folder with `share_folder`, and for the whole project with
+  `share_project` (after you approve each). Where packs are not uploaded, `share_folder` asks you to upload
+  that folder once; if you decline, the model is told to use the listing and search tools instead.
 
 ## Configuration
 
@@ -171,13 +186,15 @@ command-line options win over both. Edits to harness settings count without a re
 
 **Every harness:**
 
-| Key            | Default | Effect                                                                                                  |
-| -------------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| `include`      | `[]`    | Glob patterns for git-ignored files the `glob` and `grep` tools may search anyway, e.g. generated code. |
-| `exclude`      | `[]`    | Glob patterns for files those tools never search. Wins over `include` and over git.                     |
-| `staleMinutes` | `10`    | Minutes a chat may be idle before its next prompt carries a full pack again.                            |
+| Key            | Default | Effect                                                                                                                                                     |
+| -------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `include`      | `[]`    | Glob patterns for git-ignored files the `glob` and `grep` tools may search anyway, e.g. generated code.                                                    |
+| `exclude`      | `[]`    | Glob patterns for files Reiner never sends or lists: packs, `share_files`, `list_files`, `list_folders`, `glob`, `grep`. Wins over `include` and over git. |
+| `staleMinutes` | `10`    | Minutes a chat may be idle before its next prompt carries a full pack again.                                                                               |
+| `packMaxFiles` | `4000`  | The most files `share_project` or `share_folder` packs; over it nothing is packed, and the model lists folders and files instead.                          |
+| `packMaxMB`    | `100`   | The most megabytes of files (before compression) `share_project` or `share_folder` packs.                                                                  |
 
-`include` and `exclude` affect searching only: packs always follow git's ignore rules. Patterns are
+`include` affects searching only: packs never take a git-ignored file. `exclude` applies everywhere. Patterns are
 relative to the project root: `**` spans folders, `*` stays in one name, a pattern without `/` matches a
 name in any folder, and a trailing `/` means a whole folder.
 

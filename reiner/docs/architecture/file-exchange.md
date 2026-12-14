@@ -112,6 +112,17 @@ its name comes from the `diff --git` line), and recycled only after the rest has
 `git apply --check`, so a diff that does not apply changes nothing. If no recycle bin is available, the
 deletion fails and says so. Files a change overwrites are not backed up.
 
+**A diff that does not fit as it is** gets gentler tries (`TRIES` in `core/src/transfer/apply.ts`), each
+checked with `git apply --check` before anything is written: ignoring whitespace in context lines (a file
+with CRLF line ends and a patch with LF; lines the patch adds keep its LF), then requiring one line of
+context on each side (`-C1`), for a patch whose outer context lines were made up. The lines a hunk removes
+must still match exactly, so a change cannot land on different text. The user is told when a try was
+needed ("Applied with relaxed context: …"). When none fits, the model is told its patch does not fit the
+current files, and to ask for them with `share_files` or `share_folder` and make the patch from them, not
+from a rebuilt copy (`cli/src/tui/commands/outcome.ts`). **Why:** Copilot in the `messages` mode rebuilt
+files it had seen quoted, padded a hunk's context with a made-up `// pad` line, checked the patch against
+its own copy, and every hunk failed at line 1.
+
 On Windows the same holds where there is no Recycle Bin to go to. Every path is checked
 before any is touched: a network share has none and a removable drive may have none, so those are
 refused and nothing is deleted. The shell is called so that Windows itself asks before it would delete
@@ -155,7 +166,14 @@ inline in the `output` of the tool-result message, no pack: `glob` lists paths, 
   not stall the TUI.
 - Limits: `glob` lists 200 paths, `grep` 100 lines (each cut at 200 characters), and says how many there
   were in all. `grep` skips files over 1 MB, binary files and lines over 2,000 characters, and stops after
-  5 seconds. A bad regular expression gets the error back. One expression that backtracks badly on one
+  5 seconds of searching, saying how far it got ("having searched 1,200 of 16,943 files"). The clock starts
+  once the file list is ready: listing and checking a large project's files can take seconds by itself.
+  **Why:** counted from the start, a 17,000-file project spent the whole 5 seconds listing, and `grep`
+  answered "no lines match" for a file it never read.
+- A glob's fixed start narrows the list at git (`globStart` in `tools/glob.ts`): `src/**/*.ts` lists only
+  `src/`, and a path with no wildcard (`tools/x/package.json`) lists only that file, so searching one file
+  of a large project is quick. A pattern with no `/` still matches in any folder, so it lists everything.
+  A bad regular expression gets the error back. One expression that backtracks badly on one
   line can still stall the search; it runs in the TUI process.
 - They need no y/N: they only read files the share rules would let `share_project` send. They do widen
   what the chat knows (names and matching lines), which is why the share rules are applied in full.

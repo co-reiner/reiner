@@ -7,7 +7,8 @@
 import path from 'node:path';
 import { shareableFiles } from '@co-reiner/core';
 import type { PackResult } from '../pack.ts';
-import { hasProject, packPart, partLine, refreshPrimary } from './primary.ts';
+import { hasProject, packPart, partLine, refreshPrimary, withPromised } from './primary.ts';
+import { excludeOf } from './store.ts';
 import { answer, type Call, plural, refusedLine, type ToolRun } from './tool-run.ts';
 
 type Refused = { path: string; reason: string }[];
@@ -66,13 +67,19 @@ function inFullPack(run: ToolRun, pack: PackResult, wanted: string[], asked: str
  */
 async function fromProject(run: ToolRun, wanted: string[], asked: string): Promise<void> {
   run.opts.onStatus?.('Checking the project for changes…');
-  const inProject = new Set(await shareableFiles(run.ctx.host.root));
+  const inProject = new Set(await shareableFiles(run.ctx.host.root, { exclude: await excludeOf(run.ctx) }));
   const refused: Refused = wanted
     .filter((p) => !inProject.has(p))
     .map((p) => ({ path: p, reason: 'not in the project, or not shareable' }));
   const refresh = await refreshPrimary(run.ctx, run.chatId);
   if (refresh) {
-    run.pack = refresh.pack;
+    // A part pack an earlier tool in this reply attached (share_folder) keeps its files in the new one; a full
+    // pack holds every file anyway.
+    const promised = run.pack && !run.pack.digest ? run.pack.files : [];
+    run.pack =
+      promised.length && !refresh.pack.digest
+        ? await withPromised(run.ctx, run.s, run.chatId, refresh.pack, promised)
+        : refresh.pack;
     run.view = refresh.view;
     const base = run.chatId ? run.s.primary[run.chatId] : undefined;
     const what = refresh.pack.digest

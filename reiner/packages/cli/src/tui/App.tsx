@@ -6,14 +6,16 @@
 import { Box, useApp, useWindowSize } from 'ink';
 import { useEffect, useState } from 'react';
 import type { Session } from '../session.ts';
-import { type Question, runSlashCommand } from './command-api.ts';
+import type { Question } from './command-api.ts';
 import { HarnessPicker } from './HarnessPicker.tsx';
+import { PluginOverlay } from './PluginOverlay.tsx';
 import { AnswerArea, PromptArea, QuestionBox } from './PromptArea.tsx';
 import { buildSuggestions } from './suggestions.ts';
 import { Transcript, useTranscript } from './Transcript.tsx';
 import { useAppKeys } from './useAppKeys.ts';
-import { useCommands } from './useCommands.ts';
+import { STILL_RUNNING, useCommands } from './useCommands.ts';
 import { useHarness } from './useHarness.ts';
+import { useLivePlugins } from './useLivePlugins.ts';
 import { usePromptState } from './usePromptState.ts';
 
 export interface AppProps {
@@ -22,12 +24,18 @@ export interface AppProps {
   autoStart?: boolean;
 }
 
+/**
+ * Room for the live reply: the window minus its header, the "lines above" note, the prompt box, the status
+ * line and some margin. Keeping the live area shorter than the window stops Ink leaving copies.
+ */
+function useLiveReplyLines(): number {
+  const { rows } = useWindowSize();
+  return Math.max(4, (rows || 24) - 12);
+}
+
 export function App({ session, autoStart = true }: AppProps) {
   const { exit } = useApp();
-  const { rows } = useWindowSize();
-  // Room for the live reply: the window minus its header, the "lines above" note, the prompt box, the
-  // status line and some margin. Keeping the live area shorter than the window stops Ink leaving copies.
-  const liveReplyLines = Math.max(4, (rows || 24) - 12);
+  const liveReplyLines = useLiveReplyLines();
   const { entries, staticKey, print, clearScreen } = useTranscript();
   const [busy, setBusy] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
@@ -42,7 +50,7 @@ export function App({ session, autoStart = true }: AppProps) {
     if (autoStart && !choosing && session.module) void harness.start();
   }, [choosing]);
 
-  const { api, cancel, chat } = useCommands({
+  const { api, cancel, chat, command, commanding, running, turns } = useCommands({
     session,
     harness,
     print,
@@ -52,14 +60,17 @@ export function App({ session, autoStart = true }: AppProps) {
     exit,
     setStreaming,
   });
+  const live = useLivePlugins({ session, api, chat, running, commanding, turns, busy, question, choosing });
 
   const submit = async (raw: string) => {
     const text = raw.trim();
+    // A turn between its steps shows no spinner for a moment: refuse, and keep what was typed.
+    if (text && !busy && running.current) return print({ kind: 'info', text: STILL_RUNNING });
     prompt.changeInput('');
     if (!text || busy) return;
     prompt.remember(text);
     print({ kind: 'user', text });
-    if (text.startsWith('/')) return runSlashCommand(api, text, harness.refreshCache);
+    if (text.startsWith('/')) return command(text, harness.refreshCache);
     await chat(text);
   };
 
@@ -80,6 +91,7 @@ export function App({ session, autoStart = true }: AppProps) {
     prompt,
     setBusy,
     setQuestion,
+    escapePlugins: live.escape,
   });
 
   const pick = async (id: string) => {
@@ -91,6 +103,7 @@ export function App({ session, autoStart = true }: AppProps) {
   return (
     <Box flexDirection="column">
       <Transcript {...{ session, entries, staticKey, streaming, liveReplyLines }} />
+      <PluginOverlay session={session} />
       {question ? <QuestionBox question={question} /> : null}
       {choosing ? (
         <HarnessPicker harnesses={session.available} onPick={pick} />

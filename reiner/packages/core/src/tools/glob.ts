@@ -105,3 +105,18 @@ export function globToRegExp(pattern: string): RegExp {
   out += ')'.repeat(braces);
   return new RegExp(q.includes('/') ? `^${out}$` : `(?:^|/)${out}$`, 'i');
 }
+
+/**
+ * The part of a glob before its first wildcard, cut back to a whole folder: `src/` for `src/**\/*.ts`, the
+ * path itself for a glob with no wildcard (`tools/x/package.json`), empty for `*.ts`, `**\/x` or a name with no "/" (`package.json` matches in any folder). Listing
+ * only that is the same as filtering the whole list by the glob, and quicker.
+ */
+export function globStart(pattern: string): string {
+  const clean = pattern.replace(/\\/g, '/').replace(/^\.\//, '');
+  // No "/" at all: a name in any folder ("package.json", "fixtures"), so the whole project.
+  if (!clean.includes('/')) return '';
+  const wild = clean.search(/[*?[{]/);
+  if (wild === -1) return clean.replace(/\/+$/, '');
+  const cut = clean.lastIndexOf('/', wild);
+  return cut > 0 ? clean.slice(0, cut) : '';
+}

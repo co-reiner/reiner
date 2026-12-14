@@ -63,7 +63,9 @@ These come with Copilot, listed before Reiner's own in `/help`. Each also runs o
 | `/history [turns]`, `/rename <title>`, `/delete [chat]` | Shows the latest turns, renames or deletes a chat (asks first; titles with "(Keep)" are never deleted).  |
 | `/models`, `/model <name>`                              | Lists Copilot's models; picks one by part of its name, for the open chat and new ones (below).           |
 | `/pack`                                                 | Packs the whole project for the next prompt.                                                             |
-| `/transfer [mode]`                                      | Shows or switches how changes come back (below).                                                         |
+| `/transfer [mode]`                                      | Shows or switches the mode, both directions at once (below).                                             |
+| `/transfer out upload\|text`                            | Sets only how files go to Copilot: uploaded packs, or quoted in the messages.                            |
+| `/transfer in <mode>`                                   | Sets only how changes come back: `diff`, `download` or `onedrive`.                                       |
 | `/transfer index on\|off`                               | Adds a search index to packs, or leaves it out.                                                          |
 | `/transfer clean`                                       | Lists this project's old packs in Copilot's uploads; tick them to move them to the OneDrive recycle bin. |
 | `/instructions [sync\|remove]`                          | Shows, saves or removes Reiner's sections in Copilot's custom instructions.                              |
@@ -93,10 +95,14 @@ What may be sent, and how changes are applied, is the same for every harness (se
   describe it (Reiner warns you):
   - `download` (the default): the model links a patch file; Reiner downloads and applies it.
   - `diff`: the model replies with a `git diff`, which Reiner applies with `git apply`.
-  - `messages`: nothing is uploaded at all. `/pack` sends the project's file list (names only), the
+  - `messages`: nothing is uploaded at all. `/pack` sends the project's file list (names only; a large
+    project's list comes in pages the model asks for with `list_files`), the
     model asks for the files it needs, Reiner quotes them in its messages, and the model replies with a `git diff`. Use it when uploads do
     not work for your account, for example without OneDrive.
   - `onedrive`: the model saves a patch file to OneDrive; Reiner fetches it from OneDrive's page.
+- **Each way on its own:** a mode sets both ways. To mix them, set one at a time: `/transfer out text`
+  quotes files instead of uploading them, and `/transfer in download` takes changes back as a patch file,
+  whatever the mode says. `/transfer` shows both; `/transfer <mode>` sets both again.
 - **Documents are not patches.** If Copilot links or saves a real Word, Excel or PowerPoint file (a report
   you asked for, or a document made by mistake instead of a patch), Reiner applies nothing from it. It
   says what arrived, keeps it in `.reiner/incoming/`, and asks whether to save it to the project root,

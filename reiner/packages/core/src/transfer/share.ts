@@ -79,9 +79,14 @@ async function ignoredByGit(root: string, files: string[]): Promise<Set<string>>
 export async function checkShareable(
   root: string,
   paths: string[],
-  opts: { skipIgnore?: boolean } = {},
+  /**
+   * `exclude`: the harness's "exclude" patterns: a path one matches is refused like an ignored file, so the
+   * setting keeps files out of everything sent, not only out of search.
+   */
+  opts: { skipIgnore?: boolean; exclude?: readonly string[] } = {},
 ): Promise<ShareCheck> {
   const base = await realpath(path.resolve(root));
+  const excluded = excludeTest(opts.exclude);
   const allowed: string[] = [];
   const refused: { path: string; reason: string }[] = [];
   /** The folder rule for one path: the normalised path when it passes, else the refusal. */
@@ -120,6 +125,7 @@ export async function checkShareable(
   const ignored = await ignoredByGit(root, candidates);
   for (const rel of candidates) {
     if (ignored.has(rel)) refused.push({ path: rel, reason: 'ignored by .gitignore' });
+    else if (excluded(rel)) refused.push({ path: rel, reason: 'left out by the "exclude" setting' });
     else allowed.push(rel);
   }
   return { allowed, refused };
@@ -144,10 +150,21 @@ export interface FileFilter {
   exclude?: string[];
 }
 
-export async function shareableFiles(root: string, filter: FileFilter = {}): Promise<string[]> {
+/**
+ * `under` limits the list to one folder or file of the project (a glob's fixed start, `src/` of `src/**`):
+ * git lists only that, so a search there does not check every file of a large project. It is read
+ * literally and regardless of case (`:(literal,icase)`), as globs match; one that climbs out of the project
+ * lists everything.
+ */
+export async function shareableFiles(root: string, filter: FileFilter = {}, under = ''): Promise<string[]> {
   if (!(await gitRepo(root))) throw new Error(NO_GIT);
+  // Literal and case-blind, as the glob it comes from matches regardless of case: SRC/** finds src/a.ts.
+  const spec =
+    under && !under.split('/').includes('..') && !/^([a-z]:|\/)/i.test(under)
+      ? `:(literal,icase)${under}`
+      : '.';
   const listed = (
-    await git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.'])
+    await git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', spec])
   )
     .split('\0')
     .filter(Boolean);
@@ -158,7 +175,7 @@ export async function shareableFiles(root: string, filter: FileFilter = {}): Pro
     const have = new Set(allowed);
     // Untracked files git ignores, and tracked ones an ignore rule matches now (left out above).
     const ignored = (
-      await git(root, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', '.'])
+      await git(root, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', spec])
     )
       .split('\0')
       .filter(Boolean);
@@ -171,4 +188,52 @@ export async function shareableFiles(root: string, filter: FileFilter = {}): Pro
   const exclude = (filter.exclude ?? []).map(globToRegExp);
   if (exclude.length) files = files.filter((f) => !exclude.some((re) => re.test(f)));
   return [...new Set(files)].sort();
+}
+
+/** The most paths one list names: a larger project's list comes in pages of this many. */
+export const LIST_LIMIT = 400;
+
+const listCall = (page: number) => `{"name":"list_files","arguments":{"page":${page}}}`;
+const n = (x: number) => x.toLocaleString('en-AU');
+
+/**
+ * The project's files by name, for the model: every file the share rules allow (the search settings do not
+ * narrow it). A project of up to `LIST_LIMIT` files is listed whole. A larger one is never cut short: with
+ * no `page`, the text says how many pages there are and how to get them with `list_files`; with one, it is
+ * that page, saying which one and how to get the next. `list_files` answers with it, and the `messages`
+ * mode's /pack and `share_project` send it.
+ */
+export async function projectFileList(
+  root: string,
+  page?: number,
+  /** Tools turned off (`tools.off`): the text never points at one of them. */
+  off: readonly string[] = [],
+  /** The harness's "exclude" patterns: excluded files are not listed. */
+  exclude: readonly string[] = [],
+): Promise<{ text: string; count: number; pages: number }> {
+  const paths = await shareableFiles(root, { exclude: [...exclude] });
+  const pages = Math.max(1, Math.ceil(paths.length / LIST_LIMIT));
+  const count = paths.length;
+  if (pages === 1) return { text: `The files of my project (${count}): ${paths.join(', ')}.`, count, pages };
+  const glob = off.includes('glob') ? '' : ' To find particular files, glob is quicker.';
+  if (page === undefined) {
+    const how = off.includes('list_files')
+      ? ''
+      : ` Get the list in ${pages} pages of ${LIST_LIMIT} with list_files: ${listCall(1)} for the first, up to page ${pages}.`;
+    const text = `My project has ${n(count)} files, too many to list in one answer.${how}${glob}`;
+    return { text, count, pages };
+  }
+  if (page > pages)
+    return { text: `My project's file list has ${pages} pages; there is no page ${page}.`, count, pages };
+  const from = (page - 1) * LIST_LIMIT;
+  const listed = paths.slice(from, from + LIST_LIMIT);
+  const next = page < pages ? ` Next: ${listCall(page + 1)}.` : ' This is the last page.';
+  const text = `The files of my project, page ${page} of ${pages} (files ${n(from + 1)}–${n(from + listed.length)} of ${n(count)}): ${listed.join(', ')}.${next}`;
+  return { text, count, pages };
+}
+
+/** A test for the "exclude" patterns: true for a path one of them matches (none: never). */
+export function excludeTest(patterns: readonly string[] = []): (path: string) => boolean {
+  const res = patterns.map(globToRegExp);
+  return (p) => res.some((re) => re.test(p));
 }

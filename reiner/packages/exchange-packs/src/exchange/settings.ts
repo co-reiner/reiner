@@ -5,6 +5,9 @@
  * @see {@link ../../docs/packs.md#why-it-works-this-way | File exchange: why it works this way}
  */
 import {
+  directions,
+  inboundModes,
+  type Outbound,
   projectName,
   readTransferState,
   saveTransferState,
@@ -26,11 +29,34 @@ export function settingsMethods(ctx: TransferContext) {
   return {
     state,
 
-    /** Switch the reply mode, by the id of one the harness offers. */
+    /** Switch the mode, both directions at once, by the id of one the harness offers; clears the overrides. */
     async setMode(mode: string): Promise<TransferState> {
       if (!support(ctx).modes.some((m) => m.id === mode))
         throw new Error(`${ctx.host.displayName} has no reply mode "${mode}".`);
-      return update((s) => ({ ...s, mode }));
+      return update(({ outbound: _o, inbound: _i, ...s }) => ({ ...s, mode }));
+    },
+
+    /** How files go out, whatever the mode says. */
+    async setOutbound(outbound: Outbound): Promise<TransferState> {
+      return update((s) => ({ ...s, outbound }));
+    },
+
+    /** How changes come back, by the id of a reply mode with no outbound of its own. */
+    async setInbound(inbound: string): Promise<TransferState> {
+      if (!inboundModes(ctx).some((m) => m.id === inbound))
+        throw new Error(`${ctx.host.displayName} has no way for changes to come back called "${inbound}".`);
+      return update((s) => ({ ...s, inbound }));
+    },
+
+    /** Each direction as in effect, and whether either is set apart from the mode. */
+    async directions(): Promise<{ outbound: Outbound; inbound: string; split: boolean }> {
+      const s = await state();
+      const d = directions(ctx, s);
+      return {
+        outbound: d.outbound,
+        inbound: d.inbound.id,
+        split: s.outbound !== undefined || s.inbound !== undefined,
+      };
     },
 
     async setIndex(on: boolean): Promise<TransferState> {

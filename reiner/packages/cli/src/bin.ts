@@ -5,11 +5,13 @@
 import { program } from './bin/context.ts';
 import { registerInfo } from './bin/info.ts';
 import { registerMain } from './bin/main.ts';
+import { registerPlugin } from './bin/plugin.ts';
 import { registerSetup } from './bin/setup.ts';
 
 registerMain();
 registerSetup();
 registerInfo();
+registerPlugin();
 
 // Exit explicitly: a browser may still be closing in the background, and that can take a minute.
 // Playwright stops it when the process exits.

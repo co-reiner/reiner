@@ -40,6 +40,8 @@ export interface HarnessContext {
    * the time of use, such as search `include` and `exclude`. Absent: use `settings`.
    */
   readSettings?(): Promise<Record<string, unknown>>;
+  /** The tools the user turned off (`tools.off`), read fresh, so what the model is told never names one. */
+  toolsOff?(): Promise<string[]>;
 }
 
 export type SignInState =
@@ -243,6 +245,12 @@ export interface HarnessModule {
    * as typed, and only a diff written in a reply is offered.
    */
   exchange?: ProjectExchange;
+  /**
+   * True when this harness takes no plugin tools: the host adds no plugin's line to a prompt, reads no call
+   * to a plugin's tool from a reply, and does not list the plugins' tools for it. For a harness whose
+   * prompts must not carry what plugins write (their tool names say whose they are).
+   */
+  noPluginTools?: boolean;
   /** What the module remembers between runs, for the host's status line and suggestions. */
   remembered?: HarnessMemory;
   /** Close and reopen the browser, e.g. after switching between visible and headless. */

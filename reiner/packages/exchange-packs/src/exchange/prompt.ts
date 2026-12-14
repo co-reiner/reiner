@@ -11,6 +11,7 @@ import { type ProjectList, projectList } from '../text.ts';
 import { partLine, refreshPrimary, withPack } from './primary.ts';
 import {
   BRIEFED_BY_SYNC,
+  excludeOf,
   outgoingDir,
   type PackPrepared,
   packNotes,
@@ -23,6 +24,7 @@ import {
   signature,
   type TransferContext,
   type TransferState,
+  toolsOff,
 } from './store.ts';
 
 /** Packing for the next prompt, building the prompt as sent, and recording what each chat has had. */
@@ -33,7 +35,12 @@ export function promptMethods(ctx: TransferContext) {
     /** The whole project as a full pack, for the next prompt. Changes after it go as part packs. */
     async pack(): Promise<PackResult> {
       const s = await readTransferState(ctx);
-      const pack = await packProject({ root: ctx.host.root, outDir: outgoingDir(ctx), index: s.index });
+      const pack = await packProject({
+        root: ctx.host.root,
+        outDir: outgoingDir(ctx),
+        index: s.index,
+        exclude: await excludeOf(ctx),
+      });
       ctx.pending = pack;
       return pack;
     },
@@ -43,7 +50,7 @@ export function promptMethods(ctx: TransferContext) {
      * uploaded; the model asks for the files it needs.
      */
     async listProject(): Promise<ProjectList> {
-      const project = await projectList(ctx.host.root);
+      const project = await projectList(ctx.host.root, await toolsOff(ctx), await excludeOf(ctx));
       ctx.pendingText = project;
       return project;
     },

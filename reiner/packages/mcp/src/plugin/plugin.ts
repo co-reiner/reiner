@@ -6,6 +6,7 @@
  */
 import type { PluginContext, ReinerPlugin } from '@co-reiner/core';
 import { mcpCommand } from './command.ts';
+import { mcpDefaults } from './defaults.ts';
 import { createSessionCore, type McpSession, type McpSessionOptions } from './session.ts';
 import { callTool, promptLine, toolNames } from './tools.ts';
 
@@ -38,4 +39,5 @@ export const mcpPlugin: ReinerPlugin = {
   id: 'mcp',
   commands: [mcpCommand],
   start: (ctx) => startMcpSession(ctx),
+  defaults: (config) => ({ block: 'mcp', settings: mcpDefaults(config) }),
 };

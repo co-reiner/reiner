@@ -91,8 +91,13 @@ and recent chats.
 - **Send:** click the prompt box, clear it, insert the whole prompt at once (like a paste, so newlines do
   not send early), press Enter.
 - **Read:** wait for a new `[data-testid=markdown-reply]`, then poll its HTML every 300 ms and convert it
-  to markdown in Node (`markdown.ts`: turndown, with Copilot's "Code Preview" widgets rebuilt as plain
-  fenced blocks so indentation survives). Done when "Stop generating" is gone and the text has stopped
+  to markdown in Node (`markdown.ts`: turndown, with Copilot's code block widgets rebuilt as plain
+  fenced blocks so indentation survives). A widget is found from its language label
+  (`[data-testid=one-copilot-code-identity]`), as the nearest element that holds its lines; the earlier
+  "Code Preview" group still counts. For a language Copilot does not know, the label shows its guess
+  ("TypeScript") and a notice inside the block names the real one ("reiner-tool isn't fully supported…"):
+  the fence takes the language from the notice, and the notice is not part of the reply. **Why:** when
+  Copilot dropped the group's role, tool calls came through as plain text and never ran. Done when "Stop generating" is gone and the text has stopped
   changing.
 - **Stop generating:** `stopGenerating` presses Copilot's own stop button (Esc in the TUI). Before a
   reply has started it cancels the turn instead ([below](#cancelling-a-turn)).

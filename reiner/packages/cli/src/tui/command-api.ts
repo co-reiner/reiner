@@ -16,7 +16,13 @@ import type { HarnessState } from './useHarness.ts';
  * a pick list is "(Select all)", so `cursor` counts it).
  */
 export type Question =
-  | { kind: 'confirm'; text: string; answer(yes: boolean): void }
+  | {
+      kind: 'confirm';
+      text: string;
+      answer(yes: boolean): void;
+      /** Present for a question that also takes `a`, always: the asker remembers it for the session. */
+      always?(): void;
+    }
   | { kind: 'text'; text: string; answer(value: string): void }
   | {
       kind: 'pick';
@@ -61,6 +67,21 @@ export function createCommandApi(d: CommandApiDeps): CommandApi {
           answer: (yes) => {
             d.setQuestion(null);
             resolve(yes);
+          },
+        }),
+      ),
+    confirmAlways: (text) =>
+      new Promise<'yes' | 'no' | 'always'>((resolve) =>
+        d.setQuestion({
+          kind: 'confirm',
+          text,
+          answer: (yes) => {
+            d.setQuestion(null);
+            resolve(yes ? 'yes' : 'no');
+          },
+          always: () => {
+            d.setQuestion(null);
+            resolve('always');
           },
         }),
       ),

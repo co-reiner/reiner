@@ -20,7 +20,11 @@ export function createGoogleSearchModule(ctx: HarnessContext): GsHarness {
     stateDir: ctx.stateDir,
     displayName: DISPLAY_NAME,
     settings: async () => (await ctx.readSettings?.()) ?? ctx.settings,
+    toolsOff: async () => (await ctx.toolsOff?.()) ?? [],
   });
+  // Whenever the module ends a conversation itself (a relaunch, a window replaced for a robot check), the
+  // exchange forgets it too, so the next prompt carries the briefing again.
+  st.onThreadEnd = () => exchange.reset();
 
   const self: GsHarness = {
     id: 'google-search',
@@ -36,7 +40,6 @@ export function createGoogleSearchModule(ctx: HarnessContext): GsHarness {
 
     async newChat(opts = {}) {
       await newChat(st, opts.onStatus);
-      exchange.reset();
       return undefined;
     },
     send: (prompt, opts = {}) => send(st, prompt, opts),
@@ -46,6 +49,8 @@ export function createGoogleSearchModule(ctx: HarnessContext): GsHarness {
     currentChat: async () => st.thread,
 
     exchange,
+    // Nothing this harness sends names the product, and the plugins' lines and tool names do.
+    noPluginTools: true,
     remembered: { signIn: () => readState<SignInState>(ctx.stateDir, 'signin') },
 
     isOpen: () => st.live !== null && !st.live.page.isClosed(),

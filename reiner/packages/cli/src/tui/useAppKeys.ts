@@ -22,6 +22,8 @@ export interface KeyState {
   prompt: PromptState;
   setBusy(label: string | null): void;
   setQuestion(question: Question | null): void;
+  /** Esc with nothing under way: a plugin may use it (voice stops speaking). True when one did. */
+  escapePlugins?(): boolean;
 }
 
 /**
@@ -55,12 +57,15 @@ export function useAppKeys(k: KeyState): void {
       return;
     }
     if (k.question) {
-      // y answers yes; anything else (n, Enter, Esc) answers no.
+      // y answers yes; a answers always where the question takes it; anything else (n, Enter, Esc) answers no.
       if (char === 'y' || char === 'Y') k.question.answer(true);
+      else if ((char === 'a' || char === 'A') && k.question.kind === 'confirm' && k.question.always)
+        k.question.always();
       else if (char === 'n' || char === 'N' || key.return || key.escape) k.question.answer(false);
       return;
     }
     if (k.busy || k.choosing) return;
+    if (key.escape && k.menu.length === 0 && k.streaming === null && k.escapePlugins?.()) return;
     const { menu, highlighted, prompt } = k;
     const { history, historyIndex } = prompt;
     if (menu.length > 0 && (key.upArrow || key.downArrow)) {

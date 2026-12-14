@@ -65,7 +65,9 @@ export async function offerChanges(
       continue;
     }
     try {
-      const done = await applyChangeSet(api.session.root, set);
+      const done = await applyChangeSet(api.session.root, set, {
+        onNote: (note) => api.print({ kind: 'info', text: note }),
+      });
       applied++;
       changed.push(...done);
       outcomes.push({ kind: 'applied', files: done });
