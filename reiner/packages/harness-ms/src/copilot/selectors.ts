@@ -31,8 +31,8 @@ export const CHAT_INPUT = [
 /*
  * Chat. The prompt box is a contenteditable span; Enter sends. Each reply's text is
  * in a [data-testid=markdown-reply] inside the "Chat conversation" feed. While a reply is being written a
- * "Stop generating" button shows; it goes away when the reply is complete. Code blocks are "Code Preview"
- * groups with the language in [data-testid=one-copilot-code-identity] and one [data-line-index] per line.
+ * "Stop generating" button shows; it goes away when the reply is complete. A code block holds its language
+ * label ([data-testid=one-copilot-code-identity]) and one [data-line-index] per line (see CODE_BLOCK).
  * Copilot renders long code blocks lazily, so very long code may not all be in the page at once.
  * Thinking models ("Think deeper") first add an empty [data-testid=markdown-reply] while they think, then
  * write the answer in a second one in the same turn. Read the newest one.
@@ -98,10 +98,22 @@ export function chatLinkSelector(id: string): string {
 /** Starts a fresh conversation. */
 export const NEW_CHAT = 'a[aria-label="New chat"], button[aria-label="New chat"]';
 
-/** Code blocks inside a reply. */
+/**
+ * Code blocks inside a reply. The earlier block was a "Code Preview" group; the current one has no role, so a
+ * block is also found from its language label (`CODE_IDENTITY`), as the nearest element that holds its lines.
+ */
 export const CODE_BLOCK = '[role="group"][aria-label="Code Preview"]';
-export const CODE_LANGUAGE = '[data-testid="one-copilot-code-identity"] span';
+export const CODE_IDENTITY = '[data-testid="one-copilot-code-identity"]';
+export const CODE_LANGUAGE = `${CODE_IDENTITY} span`;
 export const CODE_LINE = '[data-line-index]';
+/**
+ * A notice inside a code block ("reiner-tool isn't fully supported. Syntax highlighting is based on
+ * TypeScript."): not part of the reply, but it names the block's real language, which the label then shows
+ * as Copilot's guess.
+ */
+export const CODE_NOTICE = '[data-testid^="message-bar-body"]';
+/** The language a code notice names, at its start. */
+export const CODE_NOTICE_LANGUAGE = /^\s*(\S+)\s+isn['’]t fully supported/i;
 
 /** Fields that mean the sign-in page wants the user to act. */
 export const LOGIN_PROMPTS = [

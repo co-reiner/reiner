@@ -9,6 +9,22 @@ import TurndownService from 'turndown';
 import * as S from './selectors.ts';
 
 /**
+ * The code block widgets in a reply: "Code Preview" groups (the earlier page), and for each language label the
+ * nearest element that also holds the block's lines (the current page, whose block has no role). Only the
+ * outermost of nested matches, so a block is converted once.
+ */
+function codeBlocks(root: Element): Element[] {
+  const found = new Set<Element>(root.querySelectorAll(S.CODE_BLOCK));
+  for (const label of root.querySelectorAll(S.CODE_IDENTITY)) {
+    let el = label.parentElement;
+    while (el && el !== root && !el.querySelector(S.CODE_LINE)) el = el.parentElement;
+    if (el && el !== root) found.add(el);
+  }
+  const all = [...found];
+  return all.filter((b) => !all.some((o) => o !== b && o.contains(b)));
+}
+
+/**
  * Turn the HTML of a rendered Copilot reply back into markdown. Runs in Node on the reply's innerHTML,
  * so nothing extra runs in the page.
  *
@@ -21,8 +37,11 @@ export function replyHtmlToMarkdown(html: string): string {
   const root = doc.getElementById('reply');
   if (!root) return '';
 
-  for (const block of [...root.querySelectorAll(S.CODE_BLOCK)]) {
-    const language = (block.querySelector(S.CODE_LANGUAGE)?.textContent ?? '').trim().toLowerCase();
+  for (const block of codeBlocks(root)) {
+    // The notice names the real language ("reiner-tool"); the label then shows Copilot's guess.
+    const notice = S.CODE_NOTICE_LANGUAGE.exec(block.querySelector(S.CODE_NOTICE)?.textContent ?? '')?.[1];
+    const label = block.querySelector(S.CODE_LANGUAGE)?.textContent ?? '';
+    const language = (notice ?? label).trim().toLowerCase();
     const lines = [...block.querySelectorAll(S.CODE_LINE)]
       .sort((a, b) => Number(a.getAttribute('data-line-index')) - Number(b.getAttribute('data-line-index')))
       .map((line) => (line.textContent ?? '').replace(/ /g, ' '));

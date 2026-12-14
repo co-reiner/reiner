@@ -52,6 +52,34 @@ describe('replyHtmlToMarkdown', () => {
     expect(markdown.endsWith('After')).toBe(true);
   });
 
+  it('reads the current code block, which has no role, and takes its language from the notice', () => {
+    // Shape captured from Copilot (icons and class names trimmed): the label shows Copilot's guess, and a
+    // notice inside the block names the real language.
+    const html = `<div><p>Before</p><div tabindex="-1"><div><div aria-live="assertive"></div></div><div><div><div>
+<div data-testid="one-copilot-code-identity"><svg></svg><span>TypeScript</span></div>
+<div><button type="button" aria-label="Copy code"></button></div></div></div>
+<div><div role="group" aria-labelledby="fui-x"><div><svg></svg></div>
+<div data-testid="message-bar-body-info" tabindex="0">reiner-tool isn’t fully supported. Syntax highlighting is based on TypeScript.</div>
+<div><button type="button" aria-label="Dismiss info message"></button></div></div></div>
+<div><div data-virtualized-code-find-root="true"><div tabindex="0" role="textbox" aria-label="Code editor">
+<div data-line-number="1"></div><div data-line-index="0">{"name":"share_folder","arguments":{"path":"src"}}</div>
+</div></div></div></div></div><p>After</p></div>`;
+    const markdown = replyHtmlToMarkdown(html);
+    expect(markdown).toContain(
+      ['```reiner-tool', '{"name":"share_folder","arguments":{"path":"src"}}', '```'].join('\n'),
+    );
+    expect(markdown).not.toContain('fully supported');
+    expect(markdown).not.toContain('TypeScript');
+    expect(markdown.startsWith('Before')).toBe(true);
+    expect(markdown.endsWith('After')).toBe(true);
+  });
+
+  it('takes the label when the current code block has no notice', () => {
+    const html = `<div><div><div><div data-testid="one-copilot-code-identity"><span>Python</span></div></div>
+<div><div data-line-index="0">print(1)</div></div></div></div>`;
+    expect(replyHtmlToMarkdown(html)).toBe(['```python', 'print(1)', '```'].join('\n'));
+  });
+
   it('keeps plain paragraphs as they are', () => {
     expect(replyHtmlToMarkdown('<div><p>pong</p></div>')).toBe('pong');
   });
