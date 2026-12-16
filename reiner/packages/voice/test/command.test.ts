@@ -45,8 +45,9 @@ describe('the voice engine', () => {
 
   it('keeps compiled Python files out of the npm package', async () => {
     const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-    expect(pkg.files).toEqual(
-      expect.arrayContaining(['engine/reiner_voice', '!**/__pycache__', '!**/*.pyc']),
-    );
+    // pnpm pack ignores "!" entries under a listed folder, so the engine is listed by its .py files, never
+    // as the whole folder (which would ship a local __pycache__).
+    expect(pkg.files).toContain('engine/reiner_voice/*.py');
+    expect(pkg.files).not.toContain('engine/reiner_voice');
   });
 });
