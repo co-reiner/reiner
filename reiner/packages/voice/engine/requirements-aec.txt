@@ -1,0 +1,4 @@
+# Step 3 of the engine install, optional: WebRTC AEC3 echo cancellation (wheels for
+# Windows, macOS and Linux, Python 3.10+). If this fails the engine still runs, with
+# half-duplex only. See INSTALL.md and ../docs/voice.md#echo-and-interrupting.
+pywebrtc-audio>=0.2,<1
