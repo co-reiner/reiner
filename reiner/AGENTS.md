@@ -70,7 +70,7 @@ packages/
                   #                          packs, search index, reply modes, instruction sections
   mcp/            # @co-reiner/mcp      the MCP plugin: the servers a project configures, their tools
                   #                          under Reiner's names, `/mcp`; the CLI knows it only as a plugin
-  download/       # @co-reiner/download  the download tool as a bundled plugin: `reiner__download` saves a
+  downloader/     # @co-reiner/downloader  the download tool as a bundled plugin: `reiner__download` saves a
                   #                          file from a URL into the project after a y/N
   voice/          # @co-reiner/voice    voice mode, a plugin added on demand (not bundled): `/voice`, the
                   #                          `voice__speak` tool, and engine/, its local Python speech engine
@@ -97,7 +97,7 @@ Besides the code headers' own links, these docs apply to a whole package:
 | `harness-gs/` | [harness modules](docs/architecture/modules.md), [its own docs](packages/harness-gs/docs/README.md) |
 | `exchange-packs/` | [its own doc](packages/exchange-packs/docs/packs.md), [file exchange](docs/architecture/file-exchange.md), [harness modules: file exchange](docs/architecture/modules.md#file-exchange) |
 | `mcp/` | [plugins](docs/architecture/plugins.md), [tool protocol: external tools](docs/architecture/tool-protocol.md#external-tools-mcp), [project config: MCP servers](docs/architecture/project-config.md#mcp-servers) |
-| `download/` | [plugins](docs/architecture/plugins.md), [tool protocol: downloading files](docs/architecture/tool-protocol.md#downloading-files) |
+| `downloader/` | [plugins](docs/architecture/plugins.md), [tool protocol: downloading files](docs/architecture/tool-protocol.md#downloading-files) |
 | `voice/` | [its own doc](packages/voice/docs/voice.md), [plugins: live plugins](docs/architecture/plugins.md#live-plugins), [plugins: adding a plugin](docs/architecture/plugins.md#adding-a-plugin) |
 | `reiner/`, `cli/`, `co-reiner/` | [tech stack: distribution](docs/architecture/tech-stack.md#distribution) (the bundle and the bare CLI, lockstep releases, reserving the name) |
 

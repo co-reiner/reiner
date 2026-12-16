@@ -73,7 +73,7 @@ together with its harnesses, [`@co-reiner/harness-ms`](https://www.npmjs.com/pac
 for Microsoft 365 Copilot and the experimental
 [`@co-reiner/harness-gs`](https://www.npmjs.com/package/@co-reiner/harness-gs) for Google Search's AI
 mode, and with two plugins: MCP servers ([`@co-reiner/mcp`](https://www.npmjs.com/package/@co-reiner/mcp))
-and the download tool ([`@co-reiner/download`](https://www.npmjs.com/package/@co-reiner/download)). The
+and the download tool ([`@co-reiner/downloader`](https://www.npmjs.com/package/@co-reiner/downloader)). The
 CLI on its own has no harness and is only useful for building on.
 
 ## Harnesses

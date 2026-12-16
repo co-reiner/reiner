@@ -205,7 +205,7 @@ way it is meant to be called. Nothing is taken from the browser.
 
 ## Downloading files
 
-Built. `reiner__download` (`packages/download`, a plugin bundled with Reiner) saves a file from a URL into
+Built. `reiner__download` (`packages/downloader`, a plugin bundled with Reiner; npm refuses the name `@co-reiner/download`, so the package is `@co-reiner/downloader`) saves a file from a URL into
 the project folder, the one that holds `.reiner`: an article an MCP server exported as Word, a generated
 report. It is not tied to any one service. The model gives `url` (http or https), `path` (relative to the
 project) and, optionally, `headers`.
@@ -224,7 +224,7 @@ project) and, optionally, `headers`.
   asked about that site too. **Why:** the yes was for one site, and a redirect could otherwise end on an
   address inside the user's network.
 - Limits: 200 MB and 2 minutes. The answer says what was saved, its size and type.
-- **A failure says why** (`download/src/errors.ts`). Node reports a network failure only as "fetch
+- **A failure says why** (`downloader/src/errors.ts`). Node reports a network failure only as "fetch
   failed"; the answer gives its cause instead, in words and with its code: the host name not found
   (`ENOTFOUND`, often a site on an internal network), refused, timed out, a certificate not trusted on this
   machine (a company proxy). A server that refuses gives its status with what it means (401 asks for a

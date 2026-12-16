@@ -1,5 +1,5 @@
 {
-  "name": "@co-reiner/download",
+  "name": "@co-reiner/downloader",
   "version": "0.0.3",
   "description": "Reiner download tool: saves a file from a URL into the project, after the user agrees.",
   "keywords": [
@@ -10,14 +10,14 @@
   ],
   "license": "MIT",
   "author": "Alexandr Yeskov",
-  "homepage": "https://github.com/co-reiner/reiner/tree/main/reiner/packages/download#readme",
+  "homepage": "https://github.com/co-reiner/reiner/tree/main/reiner/packages/downloader#readme",
   "bugs": {
     "url": "https://github.com/co-reiner/reiner/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/co-reiner/reiner.git",
-    "directory": "reiner/packages/download"
+    "directory": "reiner/packages/downloader"
   },
   "type": "module",
   "exports": {
