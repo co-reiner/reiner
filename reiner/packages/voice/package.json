@@ -1,6 +1,6 @@
 {
   "name": "@co-reiner/voice",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Reiner voice mode: listens to the room with local speech-to-text and speaker labels, and speaks the model's short answers with local text-to-speech.",
   "keywords": [
     "reiner",
@@ -27,7 +27,7 @@
   },
   "files": [
     "src",
-    "engine/reiner_voice",
+    "engine/reiner_voice/*.py",
     "!**/__pycache__",
     "!**/*.pyc",
     "engine/requirements.txt",
