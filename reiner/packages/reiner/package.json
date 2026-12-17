@@ -1,6 +1,6 @@
 {
   "name": "@co-reiner/reiner",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Reiner: take the reins of your AI harness. The reiner command with its harnesses: Microsoft 365 Copilot, and Google Search AI mode (experimental).",
   "keywords": [
     "reiner",
@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "@co-reiner/cli": "workspace:^",
-    "@co-reiner/download": "workspace:^",
+    "@co-reiner/downloader": "workspace:^",
     "@co-reiner/harness-gs": "workspace:^",
     "@co-reiner/harness-ms": "workspace:^",
     "@co-reiner/mcp": "workspace:^"

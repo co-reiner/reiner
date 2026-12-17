@@ -1,4 +1,4 @@
-# @co-reiner/download
+# @co-reiner/downloader
 
 The download tool of [Reiner](https://github.com/co-reiner/reiner): the model in your browser harness can
 save a file from a URL (an exported article, a generated report) into your project folder. You are asked

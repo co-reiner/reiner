@@ -27,4 +27,4 @@ export * from './transfer/apply.ts';
 export * from './transfer/share.ts';
 export * from './transfer/trash.ts';
 
-export const REINER_VERSION = '0.0.2';
+export const REINER_VERSION = '0.0.3';

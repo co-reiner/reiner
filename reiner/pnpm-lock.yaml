@@ -88,7 +88,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
-  packages/download:
+  packages/downloader:
     dependencies:
       '@co-reiner/core':
         specifier: workspace:^
@@ -162,9 +162,9 @@ importers:
       '@co-reiner/cli':
         specifier: workspace:^
         version: link:../cli
-      '@co-reiner/download':
+      '@co-reiner/downloader':
         specifier: workspace:^
-        version: link:../download
+        version: link:../downloader
       '@co-reiner/harness-gs':
         specifier: workspace:^
         version: link:../harness-gs
